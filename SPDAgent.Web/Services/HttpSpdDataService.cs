@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using SPDAgent.Contracts;
 using SPDAgent.Web.Models;
@@ -11,6 +12,8 @@ public sealed class HttpSpdDataService : ISpdDataService
 {
     private const string ApiKeyHeader = "X-Internal-Api-Key";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly IReadOnlyDictionary<string, string[]> EmptyFieldErrors =
+        new Dictionary<string, string[]>();
 
     private readonly HttpClient _client;
     private readonly string _apiKey;
@@ -31,7 +34,7 @@ public sealed class HttpSpdDataService : ISpdDataService
         long? hospitalId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = $"api/dashboard?range={Uri.EscapeDataString(range.ToString())}{HospitalQuery(hospitalId)}";
+        var query = $"api/dashboard?range={Uri.EscapeDataString(range.ToString())}{HospitalQuery(hospitalId, '&')}";
         var response = await GetAsync<DashboardResponse>(query, cancellationToken);
         return SpdViewMapper.ToSnapshot(response);
     }
@@ -72,6 +75,59 @@ public sealed class HttpSpdDataService : ISpdDataService
             cancellationToken);
     }
 
+    public async Task<IReadOnlyList<HospitalOptionDto>> GetHospitalOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await GetAsync<IReadOnlyList<HospitalOptionDto>>(
+            "api/consumables/hospitals",
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SupplierOptionDto>> GetSupplierOptionsAsync(
+        long hospitalId,
+        CancellationToken cancellationToken = default)
+    {
+        return await GetAsync<IReadOnlyList<SupplierOptionDto>>(
+            $"api/suppliers/options?hospitalId={hospitalId}",
+            cancellationToken);
+    }
+
+    public async Task<ConsumableDto> CreateConsumableAsync(
+        CreateConsumableRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = CreateRequest(HttpMethod.Post, "api/consumables");
+        httpRequest.Content = JsonContent.Create(request, options: JsonOptions);
+        return await SendAsync<ConsumableDto>(httpRequest, cancellationToken);
+    }
+
+    public async Task<UpdateConsumableRequest> GetConsumableForEditAsync(
+        long id,
+        CancellationToken cancellationToken = default)
+    {
+        return await GetAsync<UpdateConsumableRequest>(
+            $"api/consumables/{id}/edit",
+            cancellationToken);
+    }
+
+    public async Task<ConsumableDto> UpdateConsumableAsync(
+        long id,
+        UpdateConsumableRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = CreateRequest(HttpMethod.Put, $"api/consumables/{id}");
+        httpRequest.Content = JsonContent.Create(request, options: JsonOptions);
+        return await SendAsync<ConsumableDto>(httpRequest, cancellationToken);
+    }
+
+    public async Task DeleteConsumableAsync(
+        long id,
+        CancellationToken cancellationToken = default)
+    {
+        using var httpRequest = CreateRequest(HttpMethod.Delete, $"api/consumables/{id}");
+        await SendNoContentAsync(httpRequest, cancellationToken);
+    }
+
     public async Task<AlertOverviewDto> GetAlertsAsync(
         long? hospitalId = null,
         CancellationToken cancellationToken = default)
@@ -107,7 +163,7 @@ public sealed class HttpSpdDataService : ISpdDataService
     public async Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken = default)
     {
         var started = Stopwatch.GetTimestamp();
-        using var request = CreateRequest("api/health");
+        using var request = CreateRequest(HttpMethod.Get, "api/health");
         HttpResponseMessage response;
         try
         {
@@ -138,11 +194,38 @@ public sealed class HttpSpdDataService : ISpdDataService
 
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
     {
-        using var request = CreateRequest(path);
-        HttpResponseMessage response;
+        using var request = CreateRequest(HttpMethod.Get, path);
+        return await SendAsync<T>(request, cancellationToken);
+    }
+
+    private async Task<T> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var response = await SendRequestAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateApiExceptionAsync(response, cancellationToken);
+        }
+
+        var result = await DeserializeAsync<T>(response, cancellationToken);
+        return result ?? throw new SpdDataServiceException("SPD API 返回了空响应。");
+    }
+
+    private async Task SendNoContentAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var response = await SendRequestAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateApiExceptionAsync(response, cancellationToken);
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendRequestAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            return await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -152,22 +235,11 @@ public sealed class HttpSpdDataService : ISpdDataService
         {
             throw new SpdDataServiceException("无法连接 SPD API，请确认后端服务已启动。", innerException: exception);
         }
-
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-            {
-                throw await CreateApiExceptionAsync(response, cancellationToken);
-            }
-
-            var result = await DeserializeAsync<T>(response, cancellationToken);
-            return result ?? throw new SpdDataServiceException("SPD API 返回了空响应。");
-        }
     }
 
-    private HttpRequestMessage CreateRequest(string path)
+    private HttpRequestMessage CreateRequest(HttpMethod method, string path)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        var request = new HttpRequestMessage(method, path);
         request.Headers.TryAddWithoutValidation(ApiKeyHeader, _apiKey);
         return request;
     }
@@ -184,54 +256,95 @@ public sealed class HttpSpdDataService : ISpdDataService
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var detail = await ReadProblemDetailAsync(response, cancellationToken);
+        var problem = await ReadProblemAsync(response, cancellationToken);
+        var firstFieldError = problem.FieldErrors.Values
+            .SelectMany(messages => messages)
+            .FirstOrDefault(message => !string.IsNullOrWhiteSpace(message));
+
         var message = response.StatusCode switch
         {
             HttpStatusCode.Unauthorized => "SPD API 拒绝了 Web 服务凭据，请检查 InternalApi:Key 配置。",
             HttpStatusCode.Forbidden => "当前 Web 服务无权访问该 SPD API。",
-            HttpStatusCode.NotFound => "SPD API 未找到请求的资源。",
-            _ when !string.IsNullOrWhiteSpace(detail) => detail,
+            HttpStatusCode.BadRequest when !string.IsNullOrWhiteSpace(firstFieldError) => firstFieldError,
+            HttpStatusCode.NotFound when !string.IsNullOrWhiteSpace(problem.Detail) => problem.Detail,
+            _ when !string.IsNullOrWhiteSpace(problem.Detail) => problem.Detail,
+            _ when !string.IsNullOrWhiteSpace(problem.Title) => problem.Title,
             _ => $"SPD API 返回 HTTP {(int)response.StatusCode}。"
         };
 
-        return new SpdDataServiceException(message, (int)response.StatusCode);
+        return new SpdDataServiceException(
+            message!,
+            (int)response.StatusCode,
+            fieldErrors: problem.FieldErrors);
     }
 
-    private static async Task<string?> ReadProblemDetailAsync(
+    private static async Task<ApiProblem> ReadProblemAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(body))
         {
-            return null;
+            return new ApiProblem(null, null, EmptyFieldErrors);
         }
 
         try
         {
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
-            if (root.TryGetProperty("detail", out var detail) && !string.IsNullOrWhiteSpace(detail.GetString()))
+            var detail = ReadString(root, "detail");
+            var title = ReadString(root, "title");
+            var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+            if (root.TryGetProperty("errors", out var errorsElement)
+                && errorsElement.ValueKind == JsonValueKind.Object)
             {
-                return detail.GetString();
+                foreach (var property in errorsElement.EnumerateObject())
+                {
+                    var messages = property.Value.ValueKind switch
+                    {
+                        JsonValueKind.Array => property.Value.EnumerateArray()
+                            .Where(item => item.ValueKind == JsonValueKind.String)
+                            .Select(item => item.GetString())
+                            .Where(item => !string.IsNullOrWhiteSpace(item))
+                            .Select(item => item!)
+                            .ToArray(),
+                        JsonValueKind.String when !string.IsNullOrWhiteSpace(property.Value.GetString()) =>
+                            [property.Value.GetString()!],
+                        _ => []
+                    };
+
+                    if (messages.Length > 0)
+                    {
+                        errors[property.Name] = messages;
+                    }
+                }
             }
 
-            if (root.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
-            {
-                return title.GetString();
-            }
+            return new ApiProblem(detail, title, errors);
         }
         catch (JsonException)
         {
             // 非 JSON 错误页只返回一个受控提示，不向页面暴露原始 HTML。
+            return new ApiProblem(body.Length <= 240 ? body : null, null, EmptyFieldErrors);
         }
-
-        return body.Length <= 240 ? body : null;
     }
 
-    private static string HospitalQuery(long? hospitalId) =>
-        hospitalId.HasValue ? $"?hospitalId={hospitalId.Value}" : string.Empty;
+    private static string? ReadString(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value)
+        && value.ValueKind == JsonValueKind.String
+        && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()
+            : null;
+
+    private static string HospitalQuery(long? hospitalId, char separator = '?') =>
+        hospitalId.HasValue ? $"{separator}hospitalId={hospitalId.Value}" : string.Empty;
 
     private static long ElapsedMilliseconds(long started) =>
         (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+
+    private sealed record ApiProblem(
+        string? Detail,
+        string? Title,
+        IReadOnlyDictionary<string, string[]> FieldErrors);
 }

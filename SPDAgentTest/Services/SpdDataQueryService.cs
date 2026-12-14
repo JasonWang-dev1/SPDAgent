@@ -40,6 +40,7 @@ public sealed class SpdDataQueryService : ISpdDataQueryService
             .Where(item => keyword.Length == 0
                 || item.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
                 || item.Code.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                || item.Brand.Contains(keyword, StringComparison.OrdinalIgnoreCase)
                 || item.Supplier.Contains(keyword, StringComparison.OrdinalIgnoreCase)
                 || item.Manufacturer.Contains(keyword, StringComparison.OrdinalIgnoreCase)
                 || item.RegistrationNo.Contains(keyword, StringComparison.OrdinalIgnoreCase))
@@ -377,6 +378,7 @@ public sealed class SpdDataQueryService : ISpdDataQueryService
             Id: item.Material.Id,
             Code: code,
             Name: item.Material.MaterialName,
+            Brand: item.Material.Brand?.Trim() ?? string.Empty,
             Specification: item.Material.SpecModel ?? string.Empty,
             Unit: string.Empty,
             Category: string.IsNullOrWhiteSpace(item.Material.MaterialType) ? "未分类" : item.Material.MaterialType,

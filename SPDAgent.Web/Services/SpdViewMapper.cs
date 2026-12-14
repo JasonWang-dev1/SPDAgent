@@ -48,6 +48,7 @@ public static class SpdViewMapper
         Id = source.Id,
         Code = source.Code,
         Name = source.Name,
+        Brand = source.Brand,
         Specification = source.Specification,
         Unit = source.Unit,
         Category = source.Category,

@@ -113,6 +113,7 @@ builder.Services.AddDbContext<SPDDbContext>(options =>
         connectionString,
         new MySqlServerVersion(new Version(8, 0, 0))));
 builder.Services.AddScoped<ISpdDataQueryService, SpdDataQueryService>();
+builder.Services.AddScoped<DemoDataSeeder>();
 
 builder.Services
     .AddAuthentication(options =>
@@ -126,6 +127,23 @@ builder.Services
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment()
+    && builder.Configuration.GetValue<bool>("DemoData:Enabled"))
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var seeder = scope.ServiceProvider.GetRequiredService<DemoDataSeeder>();
+        await seeder.SeedAsync();
+    }
+    catch (Exception exception)
+    {
+        app.Logger.LogWarning(
+            "演示数据初始化失败（{ExceptionType}），API 将继续启动。",
+            exception.GetType().Name);
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {

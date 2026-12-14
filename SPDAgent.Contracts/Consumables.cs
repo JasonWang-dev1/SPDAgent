@@ -7,6 +7,7 @@ public sealed record ConsumableDto(
     long Id,
     string Code,
     string Name,
+    string Brand,
     string Specification,
     string Unit,
     string Category,
@@ -37,6 +38,12 @@ public sealed record ConsumableListResponse(
     ConsumableSummaryDto Summary,
     IReadOnlyList<string> Categories);
 
+/// <summary>院区下拉选项。</summary>
+public sealed record HospitalOptionDto(long Id, string Name);
+
+/// <summary>供应商下拉选项。</summary>
+public sealed record SupplierOptionDto(long Id, string Name);
+
 /// <summary>新增耗材主数据请求。仅允许写入主数据白名单字段。</summary>
 public class CreateConsumableRequest
 {
@@ -55,6 +62,7 @@ public class CreateConsumableRequest
     [StringLength(100)]
     public string? MaterialType { get; init; }
 
+    [Range(1, long.MaxValue, ErrorMessage = "供应商 ID 必须大于 0。")]
     public long? SupplierId { get; init; }
 
     [StringLength(128)]

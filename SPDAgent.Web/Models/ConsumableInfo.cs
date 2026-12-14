@@ -6,6 +6,7 @@ public class ConsumableInfo
     public long Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Brand { get; set; } = string.Empty;
     public string Specification { get; set; } = string.Empty;
     public string Unit { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;

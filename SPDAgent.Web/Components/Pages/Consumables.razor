@@ -8,17 +8,32 @@
 <div class="page-head">
     <div>
         <h2 class="page-head__title">耗材档案管理</h2>
-        <p class="page-head__desc">数据来自 SPD API，关键词、分类、分页与汇总均由后端执行；当前页面为只读视图</p>
+        <p class="page-head__desc">数据来自 SPD API，关键词、分类、分页与汇总均由后端执行；支持新增、编辑与软删除耗材主数据</p>
     </div>
-    <form class="toolbar" @onsubmit="SearchAsync" @onsubmit:preventDefault>
-        <label class="search-field">
-            <Icon Name="search" Size="15" />
-            <input type="search" placeholder="搜索名称 / 编码 / 供应商 / 注册证"
-                   value="@_keyword" @oninput="OnKeywordInput" />
-        </label>
-        <button class="btn btn--primary" type="submit" disabled="@_loading">查询</button>
-    </form>
+    <div class="page-head__actions">
+        <form class="toolbar" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <label class="search-field">
+                <Icon Name="search" Size="15" />
+                <input type="search" placeholder="搜索名称 / 品牌 / 编码 / 供应商 / 注册证"
+                       value="@_keyword" @oninput="OnKeywordInput" />
+            </label>
+            <button class="btn btn--primary" type="submit" disabled="@_loading">查询</button>
+        </form>
+        <button class="btn btn--primary" type="button" disabled="@_loading" @onclick="OpenCreateAsync">
+            <Icon Name="plus" Size="15" />
+            新增耗材
+        </button>
+    </div>
 </div>
+
+@if (_successMessage is not null)
+{
+    <div class="data-state data-state--success" role="status">
+        <Icon Name="check" Size="16" />
+        <span>@_successMessage</span>
+        <button class="btn btn--ghost btn--small" type="button" @onclick="() => _successMessage = null">知道了</button>
+    </div>
+}
 
 @if (_errorMessage is not null)
 {
@@ -94,6 +109,7 @@
                 <thead>
                     <tr>
                         <th>耗材</th>
+                        <th>品牌</th>
                         <th>分类</th>
                         <th>供应商</th>
                         <th>单价</th>
@@ -101,6 +117,7 @@
                         <th>周转</th>
                         <th>有效期至</th>
                         <th>健康度</th>
+                        <th>操作</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -113,6 +130,7 @@
                                     <span>@item.Code · @item.Specification</span>
                                 </span>
                             </td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Brand) ? "—" : item.Brand)</td>
                             <td><span class="pill">@item.Category</span></td>
                             <td>@item.Supplier</td>
                             <td class="num">¥@item.Price.ToString("#,0.00")</td>
@@ -133,6 +151,24 @@
                             <td>
                                 <span class="pill @HealthPillClass(item)">@item.HealthScore 分</span>
                             </td>
+                            <td>
+                                <div class="data-table__actions">
+                                    <button class="btn btn--ghost btn--small" type="button"
+                                            title="编辑 @item.Name" aria-label="编辑 @item.Name"
+                                            disabled="@(_querying || _loadingEditId == item.Id)"
+                                            @onclick="() => OpenEditAsync(item)">
+                                        <Icon Name="edit" Size="14" />
+                                        @(_loadingEditId == item.Id ? "加载中…" : "编辑")
+                                    </button>
+                                    <button class="btn btn--ghost btn--danger btn--small" type="button"
+                                            title="删除 @item.Name" aria-label="删除 @item.Name"
+                                            disabled="@(_querying || _deleting || _loadingEditId is not null)"
+                                            @onclick="() => OpenDelete(item)">
+                                        <Icon Name="delete" Size="14" />
+                                        删除
+                                    </button>
+                                </div>
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -151,6 +187,235 @@
     </div>
 </article>
 
+@if (_showForm)
+{
+    <div class="modal-backdrop" role="presentation" @onclick="CloseForm">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="consumable-modal-title"
+                 tabindex="-1" @onclick:stopPropagation="true" @onkeydown="OnModalKeyDown">
+            <header class="modal__head">
+                <div>
+                    <h3 class="modal__title" id="consumable-modal-title">@FormTitle</h3>
+                    <p class="modal__desc">
+                        @(IsEditMode
+                            ? "修改耗材主数据，保存后立即更新 SPD 数据库并刷新耗材列表。"
+                            : "填写耗材主数据，保存后立即写入 SPD 数据库并刷新耗材列表。")
+                    </p>
+                </div>
+                <button class="icon-btn" type="button" title="关闭" aria-label="@($"关闭{FormTitle}窗口")"
+                        disabled="@_saving" @onclick="CloseForm">
+                    <Icon Name="close" Size="17" />
+                </button>
+            </header>
+
+            <EditForm @key="_editingId ?? 0" Model="_form" OnValidSubmit="SaveAsync"
+                      FormName="@(_editingId.HasValue ? "consumable-edit-form" : "consumable-create-form")">
+                <DataAnnotationsValidator />
+                <div class="modal__body">
+                    @if (_formError is not null)
+                    {
+                        <div class="form-error-summary" role="alert">
+                            <Icon Name="alert" Size="16" />
+                            <div>
+                                <strong>@_formError</strong>
+                                @if (_serverErrors.Count > 0)
+                                {
+                                    <ul>
+                                        @foreach (var error in _serverErrors)
+                                        {
+                                            <li><strong>@FieldLabel(error.Key)</strong>：@string.Join("；", error.Value)</li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="hospitalId">院区 <span class="form-required">*</span></label>
+                            <InputSelect id="hospitalId" TValue="long"
+                                         Value="_form.HospitalId"
+                                         ValueExpression="() => _form.HospitalId"
+                                         ValueChanged="OnHospitalChanged"
+                                         disabled="@(_saving || _loadingHospitals)">
+                                <option value="0">@(_loadingHospitals ? "正在加载院区…" : "请选择院区")</option>
+                                @foreach (var hospital in _hospitals)
+                                {
+                                    <option value="@hospital.Id">@hospital.Name</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _form.HospitalId" />
+                        </div>
+
+                        <div class="form-field">
+                            <label for="supplierId">供应商</label>
+                            <InputSelect id="supplierId" TValue="long?"
+                                         Value="_form.SupplierId"
+                                         ValueExpression="() => _form.SupplierId"
+                                         ValueChanged="OnSupplierChanged"
+                                         disabled="@(_saving || _loadingSuppliers || _form.HospitalId <= 0)">
+                                <option value="">@(_loadingSuppliers ? "正在加载供应商…" : "未绑定供应商（可选）")</option>
+                                @foreach (var supplier in _supplierOptions)
+                                {
+                                    <option value="@supplier.Id">@supplier.Name</option>
+                                }
+                            </InputSelect>
+                            @if (_supplierError is not null)
+                            {
+                                <span class="form-hint form-hint--error">@_supplierError</span>
+                            }
+                            else if (!_loadingSuppliers && _form.HospitalId > 0 && _supplierOptions.Count == 0)
+                            {
+                                <span class="form-hint">当前院区暂无可选供应商，可先保存耗材后再补充关联。</span>
+                            }
+                            else
+                            {
+                                <span class="form-hint">供应商选项按所选院区筛选，可不关联供应商。</span>
+                            }
+                            <ValidationMessage For="() => _form.SupplierId" />
+                        </div>
+
+                        <div class="form-field form-field--full">
+                            <label for="materialName">耗材名称 <span class="form-required">*</span></label>
+                            <InputText id="materialName" @bind-Value="_form.MaterialName" maxlength="500"
+                                       placeholder="例如：一次性使用无菌注射器" disabled="@_saving" />
+                            <ValidationMessage For="() => _form.MaterialName" />
+                        </div>
+
+                        <div class="form-field">
+                            <label for="brand">品牌</label>
+                            <InputText id="brand" @bind-Value="_form.Brand" maxlength="100"
+                                       placeholder="例如：BD / 威高 / 强生" disabled="@_saving" />
+                            <ValidationMessage For="() => _form.Brand" />
+                        </div>
+
+                        <div class="form-field">
+                            <label for="specModel">规格型号</label>
+                            <InputText id="specModel" @bind-Value="_form.SpecModel" maxlength="200"
+                                       placeholder="例如：5ml · 100支/盒" disabled="@_saving" />
+                            <ValidationMessage For="() => _form.SpecModel" />
+                        </div>
+
+                        <div class="form-field">
+                            <label for="materialType">耗材分类</label>
+                            <InputText id="materialType" @bind-Value="_form.MaterialType" maxlength="100"
+                                       list="consumable-categories" placeholder="可选择已有分类或直接输入"
+                                       disabled="@_saving" />
+                            <datalist id="consumable-categories">
+                                @foreach (var category in _categories.Where(item => item != "全部分类"))
+                                {
+                                    <option value="@category"></option>
+                                }
+                            </datalist>
+                            <ValidationMessage For="() => _form.MaterialType" />
+                        </div>
+
+                        <div class="form-field">
+                            <label for="registerNo">注册证号</label>
+                            <InputText id="registerNo" @bind-Value="_form.RegisterNo" maxlength="128"
+                                       placeholder="医疗器械注册证编号" disabled="@_saving" />
+                            <ValidationMessage For="() => _form.RegisterNo" />
+                        </div>
+
+                        <div class="form-field">
+                            <label for="validPeriod">有效期说明</label>
+                            <InputText id="validPeriod" @bind-Value="_form.ValidPeriod" maxlength="64"
+                                       placeholder="例如：24 个月" disabled="@_saving" />
+                            <ValidationMessage For="() => _form.ValidPeriod" />
+                        </div>
+
+                        <div class="form-field">
+                            <label for="storageCondition">储存条件</label>
+                            <InputText id="storageCondition" @bind-Value="_form.StorageCondition" maxlength="500"
+                                       placeholder="例如：常温避光、2~8℃冷藏" disabled="@_saving" />
+                            <ValidationMessage For="() => _form.StorageCondition" />
+                        </div>
+
+                        <div class="form-field form-field--full">
+                            <label for="remark">备注</label>
+                            <InputTextArea id="remark" @bind-Value="_form.Remark" rows="3"
+                                           placeholder="可填写集采信息、临床用途或补充说明" disabled="@_saving" />
+                            <ValidationMessage For="() => _form.Remark" />
+                        </div>
+                    </div>
+                </div>
+
+                <footer class="modal__foot">
+                    <span class="modal__foot-hint">带 <span class="form-required">*</span> 的字段为必填项</span>
+                    <div class="modal__actions">
+                        <button class="btn btn--ghost" type="button" disabled="@_saving" @onclick="CloseForm">取消</button>
+                        <button class="btn btn--primary" type="submit"
+                                disabled="@(_saving || _loadingHospitals || _loadingSuppliers || _hospitals.Count == 0)">
+                            @(_saving ? "正在保存…" : IsEditMode ? "保存修改" : "保存耗材")
+                        </button>
+                    </div>
+                </footer>
+            </EditForm>
+        </section>
+    </div>
+}
+
+@if (_showDelete && _pendingDelete is not null)
+{
+    <div class="modal-backdrop" role="presentation" @onclick="CloseDelete">
+        <section class="modal modal--confirm" role="alertdialog" aria-modal="true"
+                 aria-labelledby="delete-consumable-title" aria-describedby="delete-consumable-desc"
+                 tabindex="-1" @onclick:stopPropagation="true" @onkeydown="OnDeleteModalKeyDown">
+            <header class="modal__head">
+                <div>
+                    <h3 class="modal__title" id="delete-consumable-title">确认删除耗材</h3>
+                    <p class="modal__desc">删除前请确认耗材名称、规格与关联影响。</p>
+                </div>
+                <button class="icon-btn" type="button" title="关闭" aria-label="关闭删除确认窗口"
+                        disabled="@_deleting" @onclick="CloseDelete">
+                    <Icon Name="close" Size="17" />
+                </button>
+            </header>
+
+            <div class="modal__body">
+                @if (_deleteError is not null)
+                {
+                    <div class="form-error-summary" role="alert">
+                        <Icon Name="alert" Size="16" />
+                        <div><strong>@_deleteError</strong></div>
+                    </div>
+                }
+
+                <div class="confirm-dialog">
+                    <span class="confirm-dialog__icon" aria-hidden="true">
+                        <Icon Name="alert" Size="20" />
+                    </span>
+                    <div>
+                        <p id="delete-consumable-desc">
+                            确定要删除耗材 <strong>@_pendingDelete.Name</strong>
+                            @if (!string.IsNullOrWhiteSpace(_pendingDelete.Specification))
+                            {
+                                <span>（@_pendingDelete.Specification）</span>
+                            }
+                            吗？
+                        </p>
+                        <p class="confirm-dialog__hint">
+                            此操作采用软删除：记录不会从数据库物理移除，库存与出入库历史仍会保留，
+                            但该耗材将不再出现在业务列表和统计中。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="modal__foot">
+                <span class="modal__foot-hint">软删除可保留完整业务追溯链</span>
+                <div class="modal__actions">
+                    <button class="btn btn--ghost" type="button" disabled="@_deleting" @onclick="CloseDelete">取消</button>
+                    <button class="btn btn--danger" type="button" disabled="@_deleting" @onclick="ConfirmDeleteAsync">
+                        <Icon Name="delete" Size="15" />
+                        @(_deleting ? "正在删除…" : "确认删除")
+                    </button>
+                </div>
+            </footer>
+        </section>
+    </div>
+}
+
 @code {
     private const int PageSize = 20;
 
@@ -164,8 +429,29 @@
     private bool _loading = true;
     private bool _querying;
     private string? _errorMessage;
+    private string? _successMessage;
+
+    private bool _showForm;
+    private long? _editingId;
+    private long? _loadingEditId;
+    private ConsumableFormModel _form = new();
+    private IReadOnlyList<HospitalOptionDto> _hospitals = [];
+    private IReadOnlyList<SupplierOptionDto> _supplierOptions = [];
+    private bool _loadingHospitals;
+    private bool _loadingSuppliers;
+    private bool _saving;
+    private string? _formError;
+    private string? _supplierError;
+    private IReadOnlyDictionary<string, string[]> _serverErrors = new Dictionary<string, string[]>();
+
+    private bool _showDelete;
+    private ConsumableInfo? _pendingDelete;
+    private bool _deleting;
+    private string? _deleteError;
 
     private IReadOnlyList<string> Categories => _categories.Count == 0 ? ["全部分类"] : _categories;
+    private bool IsEditMode => _editingId.HasValue;
+    private string FormTitle => IsEditMode ? "编辑耗材" : "新增耗材";
 
     private decimal StockValueWan => Math.Round((_result?.Summary.StockValue ?? 0) / 10000m, 1);
 
@@ -183,6 +469,7 @@
     private Task SearchAsync()
     {
         _page = 1;
+        _successMessage = null;
         return LoadAsync();
     }
 
@@ -192,6 +479,7 @@
     {
         _category = CategoryValue(category);
         _page = 1;
+        _successMessage = null;
         return LoadAsync();
     }
 
@@ -199,6 +487,7 @@
     {
         _lowStockOnly = !_lowStockOnly;
         _page = 1;
+        _successMessage = null;
         return LoadAsync();
     }
 
@@ -247,8 +536,297 @@
         }
     }
 
+    private async Task OpenCreateAsync()
+    {
+        _editingId = null;
+        _form = new ConsumableFormModel();
+        _showForm = true;
+        _saving = false;
+        _formError = null;
+        _supplierError = null;
+        _serverErrors = new Dictionary<string, string[]>();
+        _supplierOptions = [];
+
+        await LoadHospitalsAsync();
+        if (_hospitals.Count == 1)
+        {
+            _form.HospitalId = _hospitals[0].Id;
+            await LoadSuppliersAsync();
+        }
+    }
+
+    private async Task OpenEditAsync(ConsumableInfo item)
+    {
+        if (_loadingEditId is not null || _deleting)
+        {
+            return;
+        }
+
+        _loadingEditId = item.Id;
+        _errorMessage = null;
+        _successMessage = null;
+        _formError = null;
+        _supplierError = null;
+        _serverErrors = new Dictionary<string, string[]>();
+        _supplierOptions = [];
+
+        try
+        {
+            var detailTask = Data.GetConsumableForEditAsync(item.Id);
+            await LoadHospitalsAsync();
+            var detail = await detailTask;
+
+            _editingId = item.Id;
+            _form = ConsumableFormModel.From(detail);
+            _showForm = true;
+            await LoadSuppliersAsync();
+        }
+        catch (SpdDataServiceException exception)
+        {
+            _errorMessage = exception.Message;
+        }
+        catch (Exception)
+        {
+            _errorMessage = "加载耗材详情失败，请稍后重试。";
+        }
+        finally
+        {
+            _loadingEditId = null;
+        }
+    }
+
+    private async Task LoadHospitalsAsync()
+    {
+        _loadingHospitals = true;
+        try
+        {
+            _hospitals = await Data.GetHospitalOptionsAsync();
+            if (_hospitals.Count == 0)
+            {
+                _formError = "当前没有可用院区，请先在基础数据中维护院区后再新增耗材。";
+            }
+        }
+        catch (SpdDataServiceException exception)
+        {
+            _hospitals = [];
+            _formError = exception.Message;
+        }
+        catch (Exception)
+        {
+            _hospitals = [];
+            _formError = "加载院区选项失败，请稍后重试。";
+        }
+        finally
+        {
+            _loadingHospitals = false;
+        }
+    }
+
+    private async Task OnHospitalChanged(long hospitalId)
+    {
+        _form.HospitalId = hospitalId;
+        _form.SupplierId = null;
+        _supplierError = null;
+        _supplierOptions = [];
+        if (hospitalId > 0)
+        {
+            await LoadSuppliersAsync();
+        }
+    }
+
+    private void OnSupplierChanged(long? supplierId)
+    {
+        _form.SupplierId = supplierId;
+    }
+
+    private async Task LoadSuppliersAsync()
+    {
+        _loadingSuppliers = true;
+        _supplierError = null;
+        try
+        {
+            _supplierOptions = await Data.GetSupplierOptionsAsync(_form.HospitalId);
+            if (_form.SupplierId.HasValue
+                && _supplierOptions.All(item => item.Id != _form.SupplierId.Value))
+            {
+                _form.SupplierId = null;
+            }
+        }
+        catch (SpdDataServiceException exception)
+        {
+            _supplierOptions = [];
+            _supplierError = exception.Message;
+        }
+        catch (Exception)
+        {
+            _supplierOptions = [];
+            _supplierError = "加载供应商选项失败，请稍后重试。";
+        }
+        finally
+        {
+            _loadingSuppliers = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _saving = true;
+        _formError = null;
+        _serverErrors = new Dictionary<string, string[]>();
+        try
+        {
+            if (_editingId.HasValue)
+            {
+                var updated = await Data.UpdateConsumableAsync(_editingId.Value, _form.ToUpdateRequest());
+                _showForm = false;
+                _editingId = null;
+                _successMessage = $"已更新耗材「{updated.Name}」。";
+            }
+            else
+            {
+                var created = await Data.CreateConsumableAsync(_form.ToCreateRequest());
+                _showForm = false;
+                _successMessage = $"已新增耗材「{created.Name}」。";
+                _keyword = string.Empty;
+                _category = string.Empty;
+                _lowStockOnly = false;
+                _page = 1;
+            }
+
+            await LoadAsync();
+        }
+        catch (SpdDataServiceException exception)
+        {
+            _serverErrors = exception.FieldErrors;
+            _formError = exception.FieldErrors.Count == 0
+                ? exception.Message
+                : "保存失败，请修正以下字段后重试：";
+        }
+        catch (Exception)
+        {
+            _formError = "保存耗材失败，请稍后重试。";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void CloseForm()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _showForm = false;
+        _editingId = null;
+    }
+
+    private void OpenDelete(ConsumableInfo item)
+    {
+        if (_deleting)
+        {
+            return;
+        }
+
+        _successMessage = null;
+        _deleteError = null;
+        _pendingDelete = item;
+        _showDelete = true;
+    }
+
+    private void CloseDelete()
+    {
+        if (_deleting)
+        {
+            return;
+        }
+
+        _showDelete = false;
+        _pendingDelete = null;
+        _deleteError = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        var target = _pendingDelete;
+        if (_deleting || target is null)
+        {
+            return;
+        }
+
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            await Data.DeleteConsumableAsync(target.Id);
+            _showDelete = false;
+            _pendingDelete = null;
+            _successMessage = $"已软删除耗材「{target.Name}」，历史追溯记录已保留。";
+            if (_page > 1 && Items.Count <= 1)
+            {
+                _page--;
+            }
+
+            await LoadAsync();
+        }
+        catch (SpdDataServiceException exception)
+        {
+            _deleteError = exception.Message;
+        }
+        catch (Exception)
+        {
+            _deleteError = "删除耗材失败，请稍后重试。";
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private void OnModalKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseForm();
+        }
+    }
+
+    private void OnDeleteModalKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseDelete();
+        }
+    }
+
     private void OnKeywordInput(ChangeEventArgs args) =>
         _keyword = args.Value?.ToString() ?? string.Empty;
+
+    private static string FieldLabel(string key)
+    {
+        var field = key.Contains('.') ? key[(key.LastIndexOf('.') + 1)..] : key;
+        return field switch
+        {
+            nameof(ConsumableFormModel.HospitalId) => "院区",
+            nameof(ConsumableFormModel.MaterialName) => "耗材名称",
+            nameof(ConsumableFormModel.Brand) => "品牌",
+            nameof(ConsumableFormModel.SpecModel) => "规格型号",
+            nameof(ConsumableFormModel.MaterialType) => "耗材分类",
+            nameof(ConsumableFormModel.SupplierId) => "供应商",
+            nameof(ConsumableFormModel.RegisterNo) => "注册证号",
+            nameof(ConsumableFormModel.StorageCondition) => "储存条件",
+            nameof(ConsumableFormModel.ValidPeriod) => "有效期说明",
+            nameof(ConsumableFormModel.Remark) => "备注",
+            _ => field
+        };
+    }
 
     private static string CategoryValue(string category) =>
         category == "全部分类" ? string.Empty : category;

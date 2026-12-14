@@ -24,6 +24,22 @@ public class ConsumablesController : ControllerBase
         _queryService = queryService;
     }
 
+    /// <summary>获取新增/编辑耗材表单使用的院区下拉选项。</summary>
+    [HttpGet("hospitals")]
+    [ProducesResponseType(typeof(IReadOnlyList<HospitalOptionDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<HospitalOptionDto>>> GetHospitalOptions(
+        CancellationToken cancellationToken)
+    {
+        var hospitals = await _dbContext.Hospitals
+            .AsNoTracking()
+            .Where(item => !item.IsDeleted)
+            .OrderBy(item => item.HospitalName)
+            .Select(item => new HospitalOptionDto(item.Id, item.HospitalName))
+            .ToListAsync(cancellationToken);
+
+        return Ok(hospitals);
+    }
+
     /// <summary>分页查询耗材档案。</summary>
     [HttpGet]
     [ProducesResponseType(typeof(ConsumableListResponse), StatusCodes.Status200OK)]
@@ -49,6 +65,42 @@ public class ConsumablesController : ControllerBase
                 Detail = $"未找到 ID 为 {id} 的耗材记录。"
             })
             : Ok(material);
+    }
+
+    /// <summary>获取编辑耗材表单使用的完整主数据字段。</summary>
+    [HttpGet("{id:long}/edit")]
+    [ProducesResponseType(typeof(UpdateConsumableRequest), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UpdateConsumableRequest>> GetForEdit(
+        long id,
+        CancellationToken cancellationToken)
+    {
+        var material = await _dbContext.SpdMaterialMains
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted, cancellationToken);
+        if (material is null)
+        {
+            return NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "耗材不存在",
+                Detail = $"未找到 ID 为 {id} 的耗材记录。"
+            });
+        }
+
+        return Ok(new UpdateConsumableRequest
+        {
+            HospitalId = material.HospitalId,
+            MaterialName = material.MaterialName,
+            Brand = material.Brand,
+            SpecModel = material.SpecModel,
+            MaterialType = material.MaterialType,
+            SupplierId = material.SupplierId,
+            RegisterNo = material.RegisterNo,
+            StorageCondition = material.StorageCondition,
+            ValidPeriod = material.ValidPeriod,
+            Remark = material.Remark
+        });
     }
 
     /// <summary>新增耗材主数据。仅接受白名单字段。</summary>
@@ -153,13 +205,27 @@ public class ConsumablesController : ControllerBase
         {
             errors[nameof(request.HospitalId)] = ["院区 ID 必须大于 0。"];
         }
+        else
+        {
+            var hospitalExists = await _dbContext.Hospitals
+                .AsNoTracking()
+                .AnyAsync(item => item.Id == request.HospitalId && !item.IsDeleted, cancellationToken);
+            if (!hospitalExists)
+            {
+                errors[nameof(request.HospitalId)] = ["所选院区不存在或已停用。"];
+            }
+        }
 
         if (string.IsNullOrWhiteSpace(request.MaterialName))
         {
             errors[nameof(request.MaterialName)] = ["耗材名称不能为空。"];
         }
 
-        if (request.SupplierId.HasValue)
+        if (request.SupplierId is <= 0)
+        {
+            errors[nameof(request.SupplierId)] = ["供应商 ID 必须大于 0。"];
+        }
+        else if (request.SupplierId.HasValue)
         {
             var supplierExists = await _dbContext.Suppliers
                 .AsNoTracking()

@@ -22,6 +22,36 @@ public interface ISpdDataService
         long? hospitalId = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>获取耗材表单使用的院区下拉选项。</summary>
+    Task<IReadOnlyList<HospitalOptionDto>> GetHospitalOptionsAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>获取指定院区的有效供应商下拉选项。</summary>
+    Task<IReadOnlyList<SupplierOptionDto>> GetSupplierOptionsAsync(
+        long hospitalId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>新增耗材主数据。</summary>
+    Task<ConsumableDto> CreateConsumableAsync(
+        CreateConsumableRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>获取编辑耗材所需的完整主数据字段。</summary>
+    Task<UpdateConsumableRequest> GetConsumableForEditAsync(
+        long id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>更新耗材主数据。</summary>
+    Task<ConsumableDto> UpdateConsumableAsync(
+        long id,
+        UpdateConsumableRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>软删除耗材主数据。</summary>
+    Task DeleteConsumableAsync(
+        long id,
+        CancellationToken cancellationToken = default);
+
     /// <summary>获取库存与效期预警。</summary>
     Task<AlertOverviewDto> GetAlertsAsync(
         long? hospitalId = null,
