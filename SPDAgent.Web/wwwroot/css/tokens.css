@@ -1,0 +1,89 @@
+/* ==========================================================================
+   SPD 智能体 · 设计令牌
+   一套令牌同时服务两类界面：浅色磨砂登录页 / 深色高对比业务看板
+   ========================================================================== */
+
+:root {
+  /* 字体：Bahnschrift（工业仪表感）承载西文与数字，中文回落到系统无衬线 */
+  --font-ui: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+  --font-display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", var(--font-ui);
+  --font-mono: "Cascadia Mono", "JetBrains Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+
+  /* ---------- 深色看板色板 ---------- */
+  --ink-1000: #04070a;
+  --ink-900: #070c11;
+  --ink-850: #091117;
+  --ink-800: #0b1218;
+  --ink-750: #0e1720;
+  --ink-700: #121d27;
+  --ink-600: #17242f;
+
+  --line-1: rgba(255, 255, 255, 0.055);
+  --line-2: rgba(255, 255, 255, 0.1);
+  --line-3: rgba(255, 255, 255, 0.18);
+
+  --text-1: #e9f2f5;
+  --text-2: #a9bcc6;
+  --text-3: #6f8794;
+  --text-4: #4c5f6b;
+
+  --aqua: #23e0c4;
+  --aqua-dim: rgba(35, 224, 196, 0.14);
+  --azure: #7c9cf5;
+  --azure-dim: rgba(124, 156, 245, 0.14);
+  --violet: #9b8cff;
+  --violet-dim: rgba(155, 140, 255, 0.14);
+  --amber: #f5b451;
+  --amber-dim: rgba(245, 180, 81, 0.14);
+  --coral: #ff6b7a;
+  --coral-dim: rgba(255, 107, 122, 0.14);
+  --mint: #4ed08a;
+  --mint-dim: rgba(78, 208, 138, 0.14);
+
+  /* ---------- 浅色登录色板（低饱和度雾感） ---------- */
+  --mist-0: #f5f9fa;
+  --mist-1: #e8f1f2;
+  --mist-2: #dbe8eb;
+  --mist-3: #cbdee3;
+  --forest: #0f6a66;
+  --forest-deep: #0b4f4c;
+  --slate-1: #12242c;
+  --slate-2: #3d5a65;
+  --slate-3: #708b95;
+  --slate-4: #9bb0b7;
+
+  /* ---------- 尺寸与节奏 ---------- */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 26px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 22px;
+  --sp-6: 30px;
+  --sp-7: 42px;
+  --sp-8: 60px;
+
+  /* ---------- 阴影与光晕 ---------- */
+  --shadow-card: 0 30px 80px -42px rgba(9, 38, 44, 0.55), 0 2px 10px -6px rgba(9, 38, 44, 0.28);
+  --shadow-panel: 0 24px 60px -46px rgba(0, 0, 0, 0.9);
+  --glow-aqua: 0 0 0 1px rgba(35, 224, 196, 0.28), 0 0 26px -6px rgba(35, 224, 196, 0.4);
+
+  /* ---------- 动效 ---------- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-fast: 140ms;
+  --t-base: 260ms;
+  --t-slow: 520ms;
+
+  color-scheme: dark;
+}
+
+/* 登录页启用浅色语义 */
+.theme-mist {
+  color-scheme: light;
+}

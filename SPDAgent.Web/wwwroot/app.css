@@ -1,0 +1,25 @@
+/* 全局补丁样式（模板遗留的 ErrorBoundary 与表单基础状态） */
+
+h1:focus,
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.valid.modified:not([type=checkbox]) {
+  outline: 1px solid var(--mint);
+}
+
+.invalid {
+  outline: 1px solid var(--coral);
+}
+
+.validation-message {
+  color: var(--coral);
+}
+
+.blazor-error-boundary {
+  padding: 1rem 1rem 1rem 3.7rem;
+  background: #2a1013;
+  border-left: 4px solid var(--coral);
+  color: #ffd7db;
+}

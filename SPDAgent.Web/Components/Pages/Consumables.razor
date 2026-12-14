@@ -1,0 +1,272 @@
+@page "/consumables"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject ISpdDataService Data
+
+<PageTitle>耗材管理 · SPD 智能体</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h2 class="page-head__title">耗材档案管理</h2>
+        <p class="page-head__desc">数据来自 SPD API，关键词、分类、分页与汇总均由后端执行；当前页面为只读视图</p>
+    </div>
+    <form class="toolbar" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+        <label class="search-field">
+            <Icon Name="search" Size="15" />
+            <input type="search" placeholder="搜索名称 / 编码 / 供应商 / 注册证"
+                   value="@_keyword" @oninput="OnKeywordInput" />
+        </label>
+        <button class="btn btn--primary" type="submit" disabled="@_loading">查询</button>
+    </form>
+</div>
+
+@if (_errorMessage is not null)
+{
+    <div class="data-state data-state--error" role="alert">
+        <Icon Name="alert" Size="16" />
+        <span>@_errorMessage</span>
+        <button class="btn btn--ghost" type="button" @onclick="RetryAsync">重试</button>
+    </div>
+}
+
+<section class="stat-strip">
+    <div class="stat-cell">
+        <span class="stat-cell__label">在院品规</span>
+        <span class="stat-cell__value num">@(_result?.Summary.TotalCount ?? 0)<small>个</small></span>
+    </div>
+    <div class="stat-cell">
+        <span class="stat-cell__label">库存总金额</span>
+        <span class="stat-cell__value num">@StockValueWan.ToString("0.0", CultureInfo.InvariantCulture)<small>万元</small></span>
+    </div>
+    <div class="stat-cell">
+        <span class="stat-cell__label">低于安全库存</span>
+        <span class="stat-cell__value num" style="color:#ff9aa5">@(_result?.Summary.LowStockCount ?? 0)<small>个品规</small></span>
+    </div>
+    <div class="stat-cell">
+        <span class="stat-cell__label">平均周转天数</span>
+        <span class="stat-cell__value num">@AverageTurnoverText<small>@(AverageTurnoverText == "--" ? string.Empty : "天")</small></span>
+    </div>
+</section>
+
+<article class="panel" style="--accent:#23e0c4; margin-top:16px">
+    <header class="panel__head">
+        <h3 class="panel__title">耗材清单</h3>
+        <span class="panel__meta">筛选结果 @(_result?.TotalCount ?? 0) 条 · 当前第 @(_result?.Page ?? 1) 页</span>
+        <div class="panel__tools">
+            <div class="segmented" aria-label="分类筛选">
+                @foreach (var category in Categories)
+                {
+                    <button type="button" class="@(_category == CategoryValue(category) ? "is-active" : null)"
+                            disabled="@_querying" @onclick="() => SelectCategoryAsync(category)">
+                        @category
+                    </button>
+                }
+            </div>
+            <button class="btn @(_lowStockOnly ? "btn--primary" : "btn--ghost")" type="button"
+                    disabled="@_querying" @onclick="ToggleLowStockAsync">
+                低库存
+            </button>
+        </div>
+    </header>
+
+    <div class="panel__body">
+        @if (_loading)
+        {
+            <div class="data-state data-state--loading" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>正在加载耗材档案…</span>
+            </div>
+        }
+        else if (_querying)
+        {
+            <div class="data-state data-state--loading" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>正在更新筛选结果…</span>
+            </div>
+        }
+        else if (Items.Count == 0)
+        {
+            <p class="empty-hint">没有匹配的耗材，请调整关键词或分类后重试。</p>
+        }
+        else
+        {
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>耗材</th>
+                        <th>分类</th>
+                        <th>供应商</th>
+                        <th>单价</th>
+                        <th>库存 / 覆盖率</th>
+                        <th>周转</th>
+                        <th>有效期至</th>
+                        <th>健康度</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Items)
+                    {
+                        <tr>
+                            <td>
+                                <span class="data-table__primary">
+                                    <strong>@item.Name</strong>
+                                    <span>@item.Code · @item.Specification</span>
+                                </span>
+                            </td>
+                            <td><span class="pill">@item.Category</span></td>
+                            <td>@item.Supplier</td>
+                            <td class="num">¥@item.Price.ToString("#,0.00")</td>
+                            <td>
+                                <span class="coverage">
+                                    <span class="coverage__track">
+                                        <span class="coverage__fill"
+                                              style="width:@Math.Min(Coverage(item), 100).ToString("0.#", CultureInfo.InvariantCulture)%;background:@HealthColor(item)">
+                                        </span>
+                                    </span>
+                                    <span class="coverage__text">
+                                        @item.StockQuantity.ToString("#,0.##") @item.Unit · @Coverage(item).ToString("0.#", CultureInfo.InvariantCulture)%
+                                    </span>
+                                </span>
+                            </td>
+                            <td class="num">@(item.TurnoverDays.HasValue ? $"{item.TurnoverDays} 天" : "--")</td>
+                            <td class="num">@(item.ExpiryDate?.ToString("yyyy-MM-dd") ?? "无批次效期数据")</td>
+                            <td>
+                                <span class="pill @HealthPillClass(item)">@item.HealthScore 分</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="pager">
+                <span class="pager__info">
+                    第 @(_result?.Page ?? _page) / @TotalPages 页 · 共 @(_result?.TotalCount ?? 0) 条
+                </span>
+                <div class="pager__actions">
+                    <button class="btn btn--ghost" type="button" disabled="@(!CanGoPrevious)" @onclick="() => GoToPageAsync(-1)">上一页</button>
+                    <button class="btn btn--ghost" type="button" disabled="@(!CanGoNext)" @onclick="() => GoToPageAsync(1)">下一页</button>
+                </div>
+            </div>
+        }
+    </div>
+</article>
+
+@code {
+    private const int PageSize = 20;
+
+    private ConsumableListResponse? _result;
+    private IReadOnlyList<ConsumableInfo> Items = [];
+    private IReadOnlyList<string> _categories = ["全部分类"];
+    private string _keyword = string.Empty;
+    private string _category = string.Empty;
+    private bool _lowStockOnly;
+    private int _page = 1;
+    private bool _loading = true;
+    private bool _querying;
+    private string? _errorMessage;
+
+    private IReadOnlyList<string> Categories => _categories.Count == 0 ? ["全部分类"] : _categories;
+
+    private decimal StockValueWan => Math.Round((_result?.Summary.StockValue ?? 0) / 10000m, 1);
+
+    private string AverageTurnoverText => _result?.Summary.AverageTurnoverDays?.ToString("0.0", CultureInfo.InvariantCulture) ?? "--";
+
+    private int TotalPages => _result is null || _result.PageSize <= 0
+        ? 0
+        : Math.Max(1, (int)Math.Ceiling(_result.TotalCount / (double)_result.PageSize));
+
+    private bool CanGoPrevious => !_querying && (_result?.Page ?? _page) > 1;
+    private bool CanGoNext => !_querying && (_result?.Page ?? _page) < TotalPages;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task SearchAsync()
+    {
+        _page = 1;
+        return LoadAsync();
+    }
+
+    private Task RetryAsync() => LoadAsync();
+
+    private Task SelectCategoryAsync(string category)
+    {
+        _category = CategoryValue(category);
+        _page = 1;
+        return LoadAsync();
+    }
+
+    private Task ToggleLowStockAsync()
+    {
+        _lowStockOnly = !_lowStockOnly;
+        _page = 1;
+        return LoadAsync();
+    }
+
+    private Task GoToPageAsync(int delta)
+    {
+        _page = Math.Clamp((_result?.Page ?? _page) + delta, 1, Math.Max(1, TotalPages));
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_result is null)
+        {
+            _loading = true;
+        }
+        else
+        {
+            _querying = true;
+        }
+
+        try
+        {
+            var result = await Data.GetConsumablesAsync(
+                _keyword,
+                _category,
+                _lowStockOnly,
+                _page,
+                PageSize);
+
+            _result = result;
+            Items = result.Items.Select(SpdViewMapper.ToConsumable).ToList();
+            _categories = ["全部分类", .. result.Categories];
+            _page = result.Page;
+            _errorMessage = null;
+        }
+        catch (Exception exception)
+        {
+            _errorMessage = exception is SpdDataServiceException
+                ? exception.Message
+                : "加载耗材档案失败，请检查 SPD API 与数据库状态。";
+        }
+        finally
+        {
+            _loading = false;
+            _querying = false;
+        }
+    }
+
+    private void OnKeywordInput(ChangeEventArgs args) =>
+        _keyword = args.Value?.ToString() ?? string.Empty;
+
+    private static string CategoryValue(string category) =>
+        category == "全部分类" ? string.Empty : category;
+
+    private static double Coverage(ConsumableInfo item) =>
+        item.SafetyStock <= 0 ? 100 : Math.Round((double)(item.StockQuantity * 100m / item.SafetyStock), 1);
+
+    private static string HealthPillClass(ConsumableInfo item) => item.HealthScore switch
+    {
+        var score when score >= 85 => "pill--mint",
+        var score when score >= 60 => "pill--amber",
+        _ => "pill--coral"
+    };
+
+    private static string HealthColor(ConsumableInfo item) => item.HealthScore switch
+    {
+        var score when score >= 85 => "#4ed08a",
+        var score when score >= 60 => "#f5b451",
+        _ => "#ff6b7a"
+    };
+}

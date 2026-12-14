@@ -1,0 +1,261 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject ISpdDataService Data
+
+<div class="app-shell @(_collapsed ? "is-collapsed" : null)">
+    <aside class="sidebar">
+        <div class="sidebar__brand">
+            <span class="sidebar__mark"><Icon Name="activity" Size="20" Stroke="1.8" /></span>
+            <div class="sidebar__title">
+                <strong>SPD 智能体</strong>
+                <span>Supply Decision</span>
+            </div>
+        </div>
+
+        <p class="sidebar__section">业务视图</p>
+
+        <nav class="sidebar__nav" aria-label="主导航">
+            @foreach (var item in NavItems)
+            {
+                <NavLink class="nav-item" ActiveClass="active" href="@item.Href" Match="@item.Match">
+                    <span class="nav-item__icon"><Icon Name="@item.Icon" Size="18" /></span>
+                    <span class="nav-item__label">@item.Label</span>
+                    @if (NavBadge(item.Href) is { } badge)
+                    {
+                        <span class="nav-item__badge">@badge</span>
+                    }
+                </NavLink>
+            }
+        </nav>
+
+        <div class="sidebar__foot">
+            <div class="sidebar-status">
+                <div class="sidebar-status__row">
+                    <span>数据同步</span>
+                    <span class="sidebar-status__value">
+                        <span class="@StatusDotClass" aria-hidden="true"></span>@SyncStatusText
+                    </span>
+                </div>
+                <div class="sidebar-status__row">
+                    <span>接口时延</span>
+                    <span class="sidebar-status__value">@LatencyText</span>
+                </div>
+                <div class="sidebar-status__row">
+                    <span>数据库</span>
+                    <span class="sidebar-status__value">@DatabaseStatusText</span>
+                </div>
+            </div>
+
+            <AuthorizeView>
+                <div class="sidebar-user">
+                    <span class="avatar">@Initials(context)</span>
+                    <span class="sidebar-user__meta">
+                        <strong>@DisplayName(context)</strong>
+                        <span>@RoleName(context)</span>
+                    </span>
+                </div>
+            </AuthorizeView>
+
+            <form class="sidebar__logout-form" method="post" action="/logout">
+                <button class="sidebar__logout" type="submit">
+                    <Icon Name="logout" Size="16" />
+                    <span>退出登录</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="app-main">
+        <header class="topbar">
+            <button class="icon-btn" type="button" title="@(_collapsed ? "展开导航" : "收起导航")"
+                    aria-label="@(_collapsed ? "展开导航" : "收起导航")" @onclick="() => _collapsed = !_collapsed">
+                <Icon Name="@(_collapsed ? "chevron-right" : "chevron-left")" Size="17" />
+            </button>
+
+            <div class="topbar__titles">
+                <h1>@PageTitle</h1>
+                <p>@PageCode</p>
+            </div>
+
+            <div class="topbar__spacer"></div>
+
+            <div class="topbar__tools">
+                <span class="live-badge @(_online ? null : "is-offline")">
+                    <span class="@StatusDotClass"></span>
+                    @ConnectionText
+                </span>
+
+                <button class="icon-btn bell" type="button" title="当前预警数" aria-label="当前预警数">
+                    <Icon Name="bell" Size="17" />
+                    <span class="bell__count">@(_alertCount?.ToString() ?? "—")</span>
+                </button>
+
+                <AuthorizeView>
+                    <span class="pill pill--aqua" title="@context.User.FindFirst("spd:hospital")?.Value">
+                        <Icon Name="hospital" Size="14" />
+                        @Hospital(context)
+                    </span>
+                </AuthorizeView>
+            </div>
+        </header>
+
+        <main class="app-content">
+            @Body
+        </main>
+    </div>
+</div>
+
+@code {
+    private static readonly (string Href, string Label, string Icon, NavLinkMatch Match)[] NavItems =
+    [
+        ("/", "智能概览", "overview", NavLinkMatch.All),
+        ("/consumables", "耗材管理", "box", NavLinkMatch.Prefix),
+        ("/alerts", "库存预警", "alert", NavLinkMatch.Prefix),
+        ("/suppliers", "供应商协同", "truck", NavLinkMatch.Prefix)
+    ];
+
+    private bool _collapsed;
+    private bool _online;
+    private bool _databaseAvailable;
+    private long? _latencyMs;
+    private int? _alertCount;
+    private string _uri = string.Empty;
+    private CancellationTokenSource? _refreshCts;
+    private Task? _refreshTask;
+
+    private string PageTitle => _uri switch
+    {
+        var uri when uri.Contains("consumables", StringComparison.OrdinalIgnoreCase) => "耗材档案管理",
+        var uri when uri.Contains("alerts", StringComparison.OrdinalIgnoreCase) => "库存与效期预警",
+        var uri when uri.Contains("suppliers", StringComparison.OrdinalIgnoreCase) => "供应商履约协同",
+        _ => "智能决策概览"
+    };
+
+    private string PageCode => _uri switch
+    {
+        var uri when uri.Contains("consumables", StringComparison.OrdinalIgnoreCase) => "SPD / CATALOG",
+        var uri when uri.Contains("alerts", StringComparison.OrdinalIgnoreCase) => "SPD / ALERTS",
+        var uri when uri.Contains("suppliers", StringComparison.OrdinalIgnoreCase) => "SPD / SUPPLIER",
+        _ => "SPD / OVERVIEW"
+    };
+
+    private string StatusDotClass => _online
+        ? _databaseAvailable ? "dot dot--live status-dot" : "dot status-dot status-dot--warning"
+        : "dot status-dot status-dot--offline";
+
+    private string SyncStatusText => !_online
+        ? "离线"
+        : _databaseAvailable ? "在线" : "降级";
+
+    private string ConnectionText => !_online
+        ? "数据源离线"
+        : _databaseAvailable ? "API 与数据库已连接" : "API 已连接 · 数据库异常";
+
+    private string DatabaseStatusText => !_online
+        ? "不可用"
+        : _databaseAvailable ? "正常" : "异常";
+
+    private string LatencyText => _latencyMs.HasValue ? $"{_latencyMs.Value} ms" : "--";
+
+    private string? NavBadge(string href) =>
+        href == "/alerts" && _alertCount is > 0
+            ? _alertCount > 99 ? "99+" : _alertCount.Value.ToString(CultureInfo.InvariantCulture)
+            : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _uri = Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+        _refreshCts = new CancellationTokenSource();
+        await RefreshStatusAsync(_refreshCts.Token, notify: false);
+        _refreshTask = MonitorStatusAsync(_refreshCts.Token);
+    }
+
+    private async Task MonitorStatusAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await RefreshStatusAsync(cancellationToken, notify: true);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task RefreshStatusAsync(CancellationToken cancellationToken, bool notify)
+    {
+        HealthResponse? health = null;
+        int? alertCount = null;
+
+        try
+        {
+            var started = DateTimeOffset.UtcNow;
+            health = await Data.GetHealthAsync(cancellationToken);
+            _latencyMs = Math.Max(0, (long)(DateTimeOffset.UtcNow - started).TotalMilliseconds);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            _latencyMs = null;
+        }
+
+        try
+        {
+            var alerts = await Data.GetAlertsAsync(cancellationToken: cancellationToken);
+            alertCount = alerts.Items.Count;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            alertCount = null;
+        }
+
+        _online = health is not null;
+        _databaseAvailable = health?.DatabaseAvailable == true;
+        _alertCount = alertCount;
+
+        if (notify)
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        _uri = Navigation.ToBaseRelativePath(args.Location);
+        StateHasChanged();
+    }
+
+    private static string DisplayName(AuthenticationState state) =>
+        state.User.FindFirst(ClaimTypes.Name)?.Value ?? state.User.Identity?.Name ?? "未登录";
+
+    private static string RoleName(AuthenticationState state) =>
+        state.User.FindFirst(ClaimTypes.Role)?.Value ?? "访客";
+
+    private static string Hospital(AuthenticationState state) =>
+        state.User.FindFirst("spd:hospital")?.Value ?? "未绑定院区";
+
+    private static string Initials(AuthenticationState state)
+    {
+        var name = DisplayName(state);
+        return string.IsNullOrEmpty(name) ? "SP" : name[..1];
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+    }
+}

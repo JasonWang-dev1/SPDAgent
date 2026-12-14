@@ -1,0 +1,28 @@
+<CascadingAuthenticationState>
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                <NotAuthorized>
+                    <RedirectToLogin />
+                </NotAuthorized>
+                <Authorizing>
+                    <div class="auth-boot">
+                        <span class="auth-boot__ring"></span>
+                        <span>正在校验访问凭证…</span>
+                    </div>
+                </Authorizing>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <LayoutView Layout="typeof(Layout.MainLayout)">
+                <section class="page-missing">
+                    <p class="page-missing__code">404</p>
+                    <h1>未找到该功能模块</h1>
+                    <p class="page-missing__hint">链接可能已失效，或当前角色暂无该模块的访问权限。</p>
+                    <a class="btn btn--primary" href="/">返回智能概览</a>
+                </section>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>

@@ -1,0 +1,183 @@
+@page "/alerts"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject ISpdDataService Data
+
+<PageTitle>库存预警 · SPD 智能体</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h2 class="page-head__title">库存与效期预警</h2>
+        <p class="page-head__desc">
+            数据来自 SPD API，按安全库存、消耗与批次效期规则生成，当前页面仅供查看
+            @if (_overview is not null)
+            {
+                <span>· 生成于 @_overview.GeneratedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+            }
+        </p>
+    </div>
+    <div class="toolbar">
+        <div class="segmented" aria-label="级别筛选">
+            @foreach (var filter in Filters)
+            {
+                <button type="button" class="@(_filter == filter ? "is-active" : null)"
+                        disabled="@_loading" @onclick="() => _filter = filter">
+                    @filter
+                </button>
+            }
+        </div>
+        <button class="icon-btn" type="button" title="刷新预警数据" aria-label="刷新预警数据"
+                disabled="@_loading" @onclick="LoadAsync">
+            <Icon Name="refresh" Size="17" />
+        </button>
+    </div>
+</div>
+
+@if (_errorMessage is not null)
+{
+    <div class="data-state data-state--error" role="alert">
+        <Icon Name="alert" Size="16" />
+        <span>@_errorMessage</span>
+        <button class="btn btn--ghost" type="button" disabled="@_loading" @onclick="LoadAsync">重试</button>
+    </div>
+}
+
+@if (_loading)
+{
+    <div class="data-state data-state--loading" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>正在获取预警数据…</span>
+    </div>
+}
+else if (_overview is not null)
+{
+    <section class="stat-strip">
+        @foreach (var severity in new[] { AlertSeverity.Critical, AlertSeverity.Warning, AlertSeverity.Info })
+        {
+            <div class="stat-cell">
+                <span class="stat-cell__label">@SeverityText(severity)</span>
+                <span class="stat-cell__value num" style="color:@SeverityColor(severity)">
+                    @All.Count(item => item.Severity == severity)<small>项</small>
+                </span>
+            </div>
+        }
+        <div class="stat-cell">
+            <span class="stat-cell__label">涉及库存金额</span>
+            <span class="stat-cell__value num">@ExposureWan.ToString("0.0", CultureInfo.InvariantCulture)<small>万元</small></span>
+        </div>
+    </section>
+
+    <section class="alert-list" style="margin-top:16px" aria-label="预警列表">
+        @if (Visible.Count == 0)
+        {
+            <div class="data-state">
+                <Icon Name="check" Size="16" />
+                <span>@(_filter == "全部" ? "当前没有库存或效期预警。" : $"当前没有“{_filter}”级预警。")</span>
+            </div>
+        }
+        else
+        {
+            @foreach (var alert in Visible)
+            {
+                <article class="alert-card" style="--sev:@SeverityColor(alert.Severity)">
+                    <header class="alert-card__head">
+                        <h3 class="alert-card__title">@alert.Name</h3>
+                        <span class="pill">@alert.Code</span>
+                        <span class="pill @SeverityPillClass(alert.Severity)">
+                            <span class="dot"></span>
+                            @SeverityText(alert.Severity)
+                        </span>
+                        <span class="pill">@alert.Kind</span>
+                        <span class="panel__meta">@alert.Message</span>
+                    </header>
+
+                    <div class="alert-card__desc">
+                        当前库存 @alert.Stock.ToString("#,0.##") ·
+                        建议安全库存 @alert.SafetyStock.ToString("#,0.##") ·
+                        库存覆盖率 @alert.Coverage.ToString("0.#", CultureInfo.InvariantCulture)% ·
+                        距有效期 @ExpiryText(alert.DaysToExpiry)
+                    </div>
+
+                    <div class="alert-card__advice">
+                        <Icon Name="agent" Size="15" />
+                        <span>@alert.Suggestion</span>
+                    </div>
+
+                    <div class="alert-card__actions">
+                        <button class="btn btn--primary" type="button" disabled title="补货流程尚未接入">生成补货申请（未接入）</button>
+                        <button class="btn" type="button" disabled title="科室协同流程尚未接入">转交科室确认（未接入）</button>
+                        <button class="btn btn--ghost" type="button" disabled title="观察清单尚未接入">加入观察（未接入）</button>
+                    </div>
+                </article>
+            }
+        }
+    </section>
+}
+
+@code {
+    private static readonly string[] Filters = ["全部", "紧急", "警告", "提示"];
+
+    private AlertOverviewDto? _overview;
+    private IReadOnlyList<AlertItem> All = [];
+    private string _filter = "全部";
+    private bool _loading = true;
+    private string? _errorMessage;
+
+    private IReadOnlyList<AlertItem> Visible => _filter switch
+    {
+        "紧急" => All.Where(item => item.Severity == AlertSeverity.Critical).ToList(),
+        "警告" => All.Where(item => item.Severity == AlertSeverity.Warning).ToList(),
+        "提示" => All.Where(item => item.Severity == AlertSeverity.Info).ToList(),
+        _ => All
+    };
+
+    private decimal ExposureWan => Math.Round((_overview?.ExposureValue ?? 0m) / 10000m, 1);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            var overview = await Data.GetAlertsAsync();
+            _overview = overview;
+            All = overview.Items.Select(SpdViewMapper.ToAlert).ToList();
+            _errorMessage = null;
+        }
+        catch (Exception exception)
+        {
+            _errorMessage = exception is SpdDataServiceException
+                ? exception.Message
+                : "加载预警数据失败，请检查 SPD API 与数据库状态。";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string ExpiryText(int? daysToExpiry) =>
+        daysToExpiry.HasValue ? $"{daysToExpiry.Value} 天" : "无批次效期数据";
+
+    private static string SeverityText(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Critical => "紧急",
+        AlertSeverity.Warning => "警告",
+        _ => "提示"
+    };
+
+    private static string SeverityColor(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Critical => "#ff6b7a",
+        AlertSeverity.Warning => "#f5b451",
+        _ => "#7c9cf5"
+    };
+
+    private static string SeverityPillClass(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Critical => "pill--coral",
+        AlertSeverity.Warning => "pill--amber",
+        _ => "pill--violet"
+    };
+}

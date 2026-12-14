@@ -1,0 +1,264 @@
+/* ==========================================================================
+   图表层：全部采用内联 SVG + CSS 动效实现，无外部依赖、离线可用
+   ========================================================================== */
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* ---------- 趋势面积图 ---------- */
+.trend__grid-line {
+  stroke: rgba(255, 255, 255, 0.055);
+  stroke-width: 1;
+}
+
+.trend__grid-line--base {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.trend__axis-text {
+  fill: var(--text-4);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.trend__area {
+  opacity: 0;
+  animation: area-in 900ms var(--ease-out) 260ms forwards;
+}
+
+@keyframes area-in {
+  to { opacity: 1; }
+}
+
+.trend__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: line-draw 1500ms var(--ease-out) forwards;
+}
+
+@keyframes line-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.trend__point {
+  opacity: 0;
+  animation: area-in 500ms var(--ease-out) 1200ms forwards;
+}
+
+.trend__pulse {
+  transform-origin: center;
+  animation: point-pulse 2.4s var(--ease-out) infinite;
+}
+
+@keyframes point-pulse {
+  0% { r: 4; opacity: 0.55; }
+  70% { r: 11; opacity: 0; }
+  100% { r: 11; opacity: 0; }
+}
+
+.trend__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.legend-item__swatch {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.legend-item__value {
+  font-family: var(--font-mono);
+  color: var(--text-1);
+  font-size: 12px;
+}
+
+/* ---------- 环形占比图 ---------- */
+.donut-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 190px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.donut__track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 13;
+}
+
+.donut__slice {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: butt;
+  stroke-dasharray: 0 100;
+  transition: stroke-dasharray 1100ms var(--ease-out), stroke-width var(--t-base) var(--ease-out);
+}
+
+.is-mounted .donut__slice {
+  stroke-dasharray: var(--len, 0) 100;
+}
+
+.donut__slice:hover {
+  stroke-width: 16;
+}
+
+.donut__center-label {
+  fill: var(--text-3);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-anchor: middle;
+}
+
+.donut__center-value {
+  fill: var(--text-1);
+  font-family: var(--font-display);
+  font-size: 22px;
+  text-anchor: middle;
+}
+
+.donut-legend {
+  display: grid;
+  gap: 10px;
+}
+
+.donut-legend__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.donut-legend__row:hover {
+  color: var(--text-1);
+}
+
+.donut-legend__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+}
+
+.donut-legend__value {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-1);
+}
+
+.donut-legend__share {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-4);
+}
+
+/* ---------- 仪表盘 ---------- */
+.gauge {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-2);
+}
+
+.gauge__track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+
+.gauge__value {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-dasharray: 0 100;
+  transition: stroke-dasharray 1200ms var(--ease-out);
+}
+
+.is-mounted .gauge__value {
+  stroke-dasharray: var(--len, 0) 100;
+}
+
+.gauge__needle {
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  transition: transform 1200ms var(--ease-spring);
+  transform: rotate(-90deg);
+}
+
+.is-mounted .gauge__needle {
+  transform: rotate(var(--angle, 0deg));
+}
+
+.gauge__value-text {
+  fill: var(--text-1);
+  font-family: var(--font-display);
+  font-size: 26px;
+  text-anchor: middle;
+}
+
+.gauge__label {
+  fill: var(--text-3);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-anchor: middle;
+}
+
+.gauge__caption {
+  font-size: 11.5px;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.gauge__ticks {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-4);
+}
+
+/* ---------- 迷你趋势 ---------- */
+.spark {
+  display: block;
+  width: 100%;
+  height: 34px;
+}
+
+.spark__line {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: line-draw 1400ms var(--ease-out) 200ms forwards;
+}
+
+.spark__area {
+  opacity: 0;
+  animation: area-in 800ms var(--ease-out) 300ms forwards;
+}

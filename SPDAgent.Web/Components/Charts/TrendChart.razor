@@ -1,0 +1,186 @@
+@* 多序列趋势面积图：纯 SVG 绘制，入场时按序列依次描线 *@
+<svg class="chart" viewBox="0 0 760 280" role="img" aria-label="@AriaLabel">
+    <defs>
+        @for (var index = 0; index < Series.Count; index++)
+        {
+            <linearGradient id="@GradientId(index)" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="@Series[index].Color" stop-opacity="0.32" />
+                <stop offset="100%" stop-color="@Series[index].Color" stop-opacity="0" />
+            </linearGradient>
+        }
+    </defs>
+
+    @foreach (var grid in _gridLines)
+    {
+        <line class="trend__grid-line" x1="@F(PadLeft)" y1="@F(grid.Y)" x2="@F(760 - PadRight)" y2="@F(grid.Y)" />
+    }
+
+    @* SVG 的 text 元素由代码拼装后输出，避免与 Razor 的 text 标签语义冲突 *@
+    @((MarkupString)_axisLabels)
+
+    @for (var index = 0; index < _paths.Count; index++)
+    {
+        var path = _paths[index];
+        <path class="trend__area" d="@path.Area" fill="url(#@GradientId(index))" />
+        <path class="trend__line" d="@path.Line" stroke="@path.Color" pathLength="1"
+              style="animation-delay:@(index * 180)ms" />
+        <circle class="trend__pulse" cx="@F(path.LastX)" cy="@F(path.LastY)" r="4" fill="@path.Color" />
+        <circle class="trend__point" cx="@F(path.LastX)" cy="@F(path.LastY)" r="3.4"
+                fill="@path.Color" stroke="#05080b" stroke-width="2" />
+    }
+
+</svg>
+
+@if (ShowLegend)
+{
+    <div class="trend__legend">
+        @foreach (var series in Series)
+        {
+            <span class="legend-item">
+                <span class="legend-item__swatch" style="background:@series.Color"></span>
+                @series.Name
+                <span class="legend-item__value">
+                    @series.Values.Sum().ToString("#,0.0", CultureInfo.InvariantCulture) @Unit
+                </span>
+            </span>
+        }
+        <span class="legend-item">
+            峰值
+            <span class="legend-item__value">
+                @_peak.ToString("#,0.0", CultureInfo.InvariantCulture) @Unit
+            </span>
+        </span>
+    </div>
+}
+
+@code {
+    private const double PadLeft = 48;
+    private const double PadRight = 16;
+    private const double PadTop = 16;
+    private const double PadBottom = 34;
+
+    private static int _sequence;
+
+    private readonly string _uid = $"trend{Interlocked.Increment(ref _sequence)}";
+    private readonly List<(double Y, string Label)> _gridLines = [];
+    private readonly List<(double X, string Text)> _xLabels = [];
+    private readonly List<(string Line, string Area, string Color, double LastX, double LastY)> _paths = [];
+
+    private double _peak;
+    private string _axisLabels = string.Empty;
+
+    /// <summary>趋势序列</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TrendSeries> Series { get; set; } = [];
+
+    /// <summary>横轴标签，数量需与序列数值数量一致</summary>
+    [Parameter] public IReadOnlyList<string> Labels { get; set; } = [];
+
+    /// <summary>金额单位</summary>
+    [Parameter] public string Unit { get; set; } = "万元";
+
+    /// <summary>是否显示图例</summary>
+    [Parameter] public bool ShowLegend { get; set; } = true;
+
+    /// <summary>无障碍描述</summary>
+    [Parameter] public string AriaLabel { get; set; } = "耗材出入库金额趋势";
+
+    protected override void OnParametersSet() => Rebuild();
+
+    private string GradientId(int index) => $"{_uid}-grad{index}";
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private void Rebuild()
+    {
+        _gridLines.Clear();
+        _xLabels.Clear();
+        _paths.Clear();
+        _axisLabels = string.Empty;
+
+        var pointCount = Series.Count == 0 ? 0 : Series.Max(item => item.Values.Count);
+        if (pointCount < 2)
+        {
+            return;
+        }
+
+        _peak = Series.SelectMany(item => item.Values).DefaultIfEmpty(0).Max();
+        var max = Math.Max(_peak * 1.18, 1);
+        var plotWidth = 760 - PadLeft - PadRight;
+        var plotHeight = 280 - PadTop - PadBottom;
+
+        // 纵向刻度：4 段网格，兼顾可读性与呼吸感
+        for (var step = 0; step <= 4; step++)
+        {
+            var value = max * step / 4.0;
+            var y = PadTop + plotHeight * (1 - step / 4.0);
+            _gridLines.Add((y, value.ToString("#,0", CultureInfo.InvariantCulture)));
+        }
+
+        foreach (var series in Series)
+        {
+            var points = series.Values
+                .Select((value, index) => (
+                    X: PadLeft + plotWidth * index / (series.Values.Count - 1.0),
+                    Y: PadTop + plotHeight * (1 - Math.Clamp(value / max, 0, 1))))
+                .ToList();
+
+            var line = BuildSmoothPath(points);
+            var area = $"{line} L {F(points[^1].X)} {F(PadTop + plotHeight)} L {F(points[0].X)} {F(PadTop + plotHeight)} Z";
+
+            _paths.Add((line, area, series.Color, points[^1].X, points[^1].Y));
+        }
+
+        // 横轴标签：最多 8 个，避免密集遮挡
+        var labelStep = Math.Max(1, (int)Math.Ceiling(pointCount / 8.0));
+        for (var index = 0; index < Labels.Count && index < pointCount; index += labelStep)
+        {
+            var x = PadLeft + plotWidth * index / (pointCount - 1.0);
+            _xLabels.Add((x, Labels[index]));
+        }
+
+        var labels = new StringBuilder();
+        foreach (var grid in _gridLines)
+        {
+            labels.Append(CultureInfo.InvariantCulture,
+                $"<text class=\"trend__axis-text\" x=\"{F(PadLeft - 10)}\" y=\"{F(grid.Y + 3.5)}\" text-anchor=\"end\">{System.Net.WebUtility.HtmlEncode(grid.Label)}</text>");
+        }
+
+        foreach (var label in _xLabels)
+        {
+            labels.Append(CultureInfo.InvariantCulture,
+                $"<text class=\"trend__axis-text\" x=\"{F(label.X)}\" y=\"268\" text-anchor=\"middle\">{System.Net.WebUtility.HtmlEncode(label.Text)}</text>");
+        }
+
+        _axisLabels = labels.ToString();
+    }
+
+    /// <summary>使用 Catmull-Rom 转三次贝塞尔，得到平滑但不过冲的曲线</summary>
+    private static string BuildSmoothPath(IReadOnlyList<(double X, double Y)> points)
+    {
+        if (points.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder();
+        builder.Append(CultureInfo.InvariantCulture, $"M {F(points[0].X)} {F(points[0].Y)}");
+
+        for (var index = 0; index < points.Count - 1; index++)
+        {
+            var previous = index == 0 ? points[0] : points[index - 1];
+            var current = points[index];
+            var next = points[index + 1];
+            var afterNext = index + 2 < points.Count ? points[index + 2] : next;
+
+            var control1X = current.X + (next.X - previous.X) / 6.0 * 0.85;
+            var control1Y = current.Y + (next.Y - previous.Y) / 6.0 * 0.85;
+            var control2X = next.X - (afterNext.X - current.X) / 6.0 * 0.85;
+            var control2Y = next.Y - (afterNext.Y - current.Y) / 6.0 * 0.85;
+
+            builder.Append(CultureInfo.InvariantCulture,
+                $" C {F(control1X)} {F(control1Y)}, {F(control2X)} {F(control2Y)}, {F(next.X)} {F(next.Y)}");
+        }
+
+        return builder.ToString();
+    }
+}

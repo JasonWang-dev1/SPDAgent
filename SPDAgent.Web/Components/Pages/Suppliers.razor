@@ -1,0 +1,235 @@
+@page "/suppliers"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject ISpdDataService Data
+
+<PageTitle>供应商协同 · SPD 智能体</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h2 class="page-head__title">供应商履约协同</h2>
+        <p class="page-head__desc">数据来自 SPD API，展示近 30 天供货金额占比、品规数和当前可观测的履约指标</p>
+    </div>
+    <div class="toolbar">
+        <span class="pill pill--aqua">
+            <Icon Name="scales" Size="13" />
+            履约阈值：准时率 ≥ 95%
+        </span>
+        <button class="icon-btn" type="button" title="刷新供应商数据" aria-label="刷新供应商数据"
+                disabled="@_loading" @onclick="LoadAsync">
+            <Icon Name="refresh" Size="17" />
+        </button>
+    </div>
+</div>
+
+@if (_errorMessage is not null)
+{
+    <div class="data-state data-state--error" role="alert">
+        <Icon Name="alert" Size="16" />
+        <span>@_errorMessage</span>
+        <button class="btn btn--ghost" type="button" disabled="@_loading" @onclick="LoadAsync">重试</button>
+    </div>
+}
+
+@if (_loading)
+{
+    <div class="data-state data-state--loading" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>正在获取供应商履约数据…</span>
+    </div>
+}
+else if (_suppliers.Count == 0)
+{
+    <div class="data-state">
+        <Icon Name="truck" Size="16" />
+        <span>当前院区暂无供应商履约数据。</span>
+    </div>
+}
+else
+{
+    <section class="stat-strip">
+        <div class="stat-cell">
+            <span class="stat-cell__label">合作供应商</span>
+            <span class="stat-cell__value num">@_suppliers.Count<small>家</small></span>
+        </div>
+        <div class="stat-cell">
+            <span class="stat-cell__label">平均准时到货率</span>
+            <span class="stat-cell__value num">@AverageOnTimeText<small>@(AverageOnTimeText == "--" ? string.Empty : "%")</small></span>
+        </div>
+        <div class="stat-cell">
+            <span class="stat-cell__label">需复核供应商</span>
+            <span class="stat-cell__value num" style="color:#ff9aa5">@WatchCount<small>家</small></span>
+        </div>
+        <div class="stat-cell">
+            <span class="stat-cell__label">在院品规合计</span>
+            <span class="stat-cell__value num">@_suppliers.Sum(item => item.SkuCount)<small>个</small></span>
+        </div>
+    </section>
+
+    <section class="dash-grid" style="margin-top:16px">
+        <article class="panel" style="--accent:#7c9cf5; grid-column: span 5">
+            <header class="panel__head">
+                <h3 class="panel__title">供货金额占比</h3>
+                <span class="panel__meta">近 30 天</span>
+            </header>
+            <div class="panel__body">
+                <div class="rank-list">
+                    @for (var index = 0; index < _suppliers.Count; index++)
+                    {
+                        var item = _suppliers[index];
+                        <div class="rank-row">
+                            <span class="rank-row__index">@((index + 1).ToString("00"))</span>
+                            <span class="rank-row__label">@item.Name</span>
+                            <span class="rank-row__track">
+                                <span class="rank-row__fill" style="--w:@AmountBar(item.AmountShare)"></span>
+                            </span>
+                            <span class="rank-row__value num">@item.AmountShare.ToString("0.#", CultureInfo.InvariantCulture)<small>%</small></span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </article>
+
+        <article class="panel" style="--accent:#23e0c4; grid-column: span 7">
+            <header class="panel__head">
+                <h3 class="panel__title">履约明细</h3>
+                <span class="panel__meta">准时到货率 / 验收合格率</span>
+            </header>
+            <div class="panel__body">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>供应商</th>
+                            <th>品规数</th>
+                            <th>延迟次数</th>
+                            <th>准时到货率</th>
+                            <th>验收合格率</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _suppliers)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="data-table__primary">
+                                        <strong>@item.Name</strong>
+                                        <span>供货金额占比 @item.AmountShare.ToString("0.#", CultureInfo.InvariantCulture)%</span>
+                                    </span>
+                                </td>
+                                <td class="num">@item.SkuCount</td>
+                                <td class="num">@item.DeliveryDelayCount</td>
+                                <td>
+                                    @if (item.OnTimeRate.HasValue)
+                                    {
+                                        <span class="coverage">
+                                            <span class="coverage__track">
+                                                <span class="coverage__fill"
+                                                      style="width:@RateWidth(item.OnTimeRate.Value);background:@RateColor(item.OnTimeRate.Value, 95)">
+                                                </span>
+                                            </span>
+                                            <span class="coverage__text">@item.OnTimeRate.Value.ToString("0.#", CultureInfo.InvariantCulture)%</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="panel__meta">无数据</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.PassRate.HasValue)
+                                    {
+                                        <span class="coverage">
+                                            <span class="coverage__track">
+                                                <span class="coverage__fill"
+                                                      style="width:@RateWidth(item.PassRate.Value);background:@RateColor(item.PassRate.Value, 98)">
+                                                </span>
+                                            </span>
+                                            <span class="coverage__text">@item.PassRate.Value.ToString("0.#", CultureInfo.InvariantCulture)%</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="panel__meta">无数据</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="pill @StatusPillClass(item.Status)">@item.Status</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<SupplierItem> _suppliers = [];
+    private bool _loading = true;
+    private string? _errorMessage;
+
+    private string AverageOnTimeText
+    {
+        get
+        {
+            var rates = _suppliers.Where(item => item.OnTimeRate.HasValue)
+                .Select(item => item.OnTimeRate!.Value)
+                .ToList();
+            return rates.Count == 0
+                ? "--"
+                : rates.Average().ToString("0.0", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private int WatchCount => _suppliers.Count(item => item.OnTimeRate is < 95);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            var suppliers = await Data.GetSuppliersAsync();
+            _suppliers = suppliers.Select(SpdViewMapper.ToSupplier).ToList();
+            _errorMessage = null;
+        }
+        catch (Exception exception)
+        {
+            _errorMessage = exception is SpdDataServiceException
+                ? exception.Message
+                : "加载供应商履约数据失败，请检查 SPD API 与数据库状态。";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string AmountBar(decimal amountShare)
+    {
+        var max = _suppliers.Select(item => item.AmountShare).DefaultIfEmpty(0m).Max();
+        return max <= 0
+            ? "0"
+            : (amountShare / max * 100).ToString("0.#", CultureInfo.InvariantCulture);
+    }
+
+    private static string RateWidth(double rate) =>
+        Math.Clamp(rate, 0, 100).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string RateColor(double rate, double threshold) => rate switch
+    {
+        var value when value < threshold - 2 => "#ff6b7a",
+        var value when value < threshold => "#f5b451",
+        _ => "#4ed08a"
+    };
+
+    private static string StatusPillClass(string status) => status switch
+    {
+        "战略合作" => "pill--aqua",
+        "观察" => "pill--amber",
+        _ => "pill--mint"
+    };
+}

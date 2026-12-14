@@ -1,0 +1,68 @@
+@* 分类金额占比环形图：以 pathLength=100 归一化，按占比分配弧长 *@
+<div class="donut-wrap">
+    <svg class="chart" viewBox="0 0 200 200" role="img" aria-label="@AriaLabel">
+        <circle class="donut__track" cx="100" cy="100" r="66" pathLength="100" />
+
+        @foreach (var slice in _slices)
+        {
+            <circle class="donut__slice" cx="100" cy="100" r="66" pathLength="100"
+                    stroke="@slice.Color"
+                    stroke-dashoffset="@F(slice.Offset)"
+                    style="--len:@F(slice.Length)" />
+        }
+
+        <text class="donut__center-label" x="100" y="94">@CenterLabel</text>
+        <text class="donut__center-value" x="100" y="118">@CenterValue</text>
+    </svg>
+
+    <div class="donut-legend">
+        @foreach (var row in _slices)
+        {
+            <div class="donut-legend__row">
+                <span class="donut-legend__dot" style="background:@row.Color"></span>
+                <span>@row.Label</span>
+                <span class="donut-legend__value">
+                    @row.Value.ToString("#,0.0", CultureInfo.InvariantCulture)
+                    <span class="donut-legend__share">@F(row.Share)%</span>
+                </span>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly List<(string Label, string Color, double Value, double Share, double Length, double Offset)> _slices = [];
+
+    /// <summary>占比数据</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SliceItem> Slices { get; set; } = [];
+
+    /// <summary>圆心主文案上方的小标签</summary>
+    [Parameter] public string CenterLabel { get; set; } = "合计";
+
+    /// <summary>圆心主文案</summary>
+    [Parameter] public string CenterValue { get; set; } = string.Empty;
+
+    /// <summary>无障碍描述</summary>
+    [Parameter] public string AriaLabel { get; set; } = "耗材分类金额占比";
+
+    protected override void OnParametersSet()
+    {
+        _slices.Clear();
+
+        var total = Slices.Sum(item => item.Value);
+        if (total <= 0)
+        {
+            return;
+        }
+
+        var offset = 0d;
+        foreach (var slice in Slices)
+        {
+            var length = slice.Value / total * 100;
+            _slices.Add((slice.Label, slice.Color, slice.Value, slice.Value / total * 100, length, -offset));
+            offset += length;
+        }
+    }
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

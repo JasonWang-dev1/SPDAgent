@@ -1,0 +1,95 @@
+@SPDAgentTest_HostAddress = http://localhost:5161
+@InternalApiKey = {{InternalApiKey}}
+
+### 健康检查：匿名访问
+GET {{SPDAgentTest_HostAddress}}/health
+Accept: application/json
+
+###
+
+### Web 使用的健康检查：匿名访问
+GET {{SPDAgentTest_HostAddress}}/api/health
+Accept: application/json
+
+###
+
+### 无 Key 访问业务接口：预期 401
+GET {{SPDAgentTest_HostAddress}}/api/dashboard
+Accept: application/json
+
+###
+
+### 看板：近 30 日
+GET {{SPDAgentTest_HostAddress}}/api/dashboard?range=Month
+Accept: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+###
+
+### 耗材：分页与筛选
+GET {{SPDAgentTest_HostAddress}}/api/consumables?keyword=留置针&category=高值耗材&page=1&pageSize=10&lowStockOnly=false
+Accept: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+###
+
+### 耗材：仅低库存
+GET {{SPDAgentTest_HostAddress}}/api/consumables?lowStockOnly=true&page=1&pageSize=20
+Accept: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+###
+
+### 耗材：按主键查询
+GET {{SPDAgentTest_HostAddress}}/api/consumables/1
+Accept: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+###
+
+### 预警与风险敞口
+GET {{SPDAgentTest_HostAddress}}/api/alerts
+Accept: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+###
+
+### 供应商履约
+GET {{SPDAgentTest_HostAddress}}/api/suppliers
+Accept: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+###
+
+### 最近出入库事件
+GET {{SPDAgentTest_HostAddress}}/api/live-events?limit=12
+Accept: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+###
+
+### 写接口校验：预期 400，不写入数据库
+POST {{SPDAgentTest_HostAddress}}/api/consumables
+Content-Type: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+{
+  "hospitalId": 1,
+  "materialName": "",
+  "supplierId": null
+}
+
+###
+
+### 写接口校验：预期 400，不写入数据库
+PUT {{SPDAgentTest_HostAddress}}/api/consumables/1
+Content-Type: application/json
+X-Internal-Api-Key: {{InternalApiKey}}
+
+{
+  "hospitalId": 0,
+  "materialName": "",
+  "supplierId": null
+}
+
+###

@@ -1,0 +1,53 @@
+@* 模块化指标卡片：数值 + 环比 + 迷你趋势 *@
+<article class="kpi-card" style="--accent: @Metric.Accent; animation-delay: @(Delay)ms">
+    <header class="kpi-card__head">
+        <span class="kpi-card__label">@Metric.Label</span>
+        <span class="kpi-card__icon">
+            <Icon Name="@IconName" Size="15" />
+        </span>
+    </header>
+
+    <div class="kpi-card__value num">
+        @Metric.ValueText<span>@Metric.Unit</span>
+    </div>
+
+    <div class="kpi-card__foot">
+        <span class="delta @DeltaClass">
+            <Icon Name="@TrendIcon" Size="13" Stroke="2" />
+            @Math.Abs(Metric.Delta).ToString("0.0", CultureInfo.InvariantCulture)%
+        </span>
+        <span class="kpi-card__note" title="@Metric.Footnote">@Metric.Footnote</span>
+    </div>
+
+    <div class="kpi-card__spark">
+        <Sparkline Values="Metric.Spark" Color="Metric.Accent" />
+    </div>
+</article>
+
+@code {
+    /// <summary>指标数据</summary>
+    [Parameter, EditorRequired] public KpiMetric Metric { get; set; } = default!;
+
+    /// <summary>入场动画延迟（毫秒），用于错落出现</summary>
+    [Parameter] public int Delay { get; set; }
+
+    private string TrendIcon => Metric.Trend switch
+    {
+        MetricTrend.Up => "up",
+        MetricTrend.Down => "down",
+        _ => "flat"
+    };
+
+    private string DeltaClass => Metric.Trend == MetricTrend.Flat
+        ? "delta--flat"
+        : Metric.DeltaGood ? "delta--good" : "delta--bad";
+
+    private string IconName => Metric.Key switch
+    {
+        "out" => "activity",
+        "in" => "download",
+        "cover" or "turn" => "clock",
+        "alert" => "alert",
+        _ => "layers"
+    };
+}

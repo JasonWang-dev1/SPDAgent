@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#05080B">
+    <meta name="description" content="SPD 智能体 · 医疗耗材供应链智能决策平台">
+    <base href="/">
+    <title>SPD 智能体 · 医疗耗材供应链决策平台</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="app.css">
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/charts.css">
+    <title>登录 · SPD 智能体</title></head>
+
+<body><!--Blazor:{"type":"server","prerenderId":"916340f8422741c0a9eb2c47579f2e9d","key":{"locationHash":"C02637B271B2EAD23A73D85D0BADDF7CEC9307ADF6516D1C5BFD45DAAB31C02A:0","formattedComponentKey":""},"sequence":0,"descriptor":"CfDJ8MzMW63IYjFKnHDUXOkAF73wZ0hjo5O/D/TBKYT12sJr6eU7UBxrbM4xpW5iV2IW33MUGHbXZX/z0QdTltYzHXQ6mpz8/tNFycmJJ/86cgFiOBujC0dCPi47fU7p0xEGx9hExUco5dmapckVuBRv7lOx3Nm95rmTjrmQOfQnkSZbHCOZBlOSMG3YPM9Mmv6TWW099wo/GgI84AdSi5UUb/nFDhQQydoGVZhvoH5cakdqazgpNmso9xs6m54U0wHo5oi\u002BUgWmkh2XgeFHFIV\u002BEtSPupkrvALEefgkD7AtGbPK36JCvjf3QVICQ5NajTuQa/mgvvvHFSsnK6clHarJMKfvgIwPDhsqWwZXl2yieYYPG7wevr1ho\u002BgLhPLUsoaxaQLuQjDpOhOhQHeBF0Qe7breSRTNuodQsR5pRjTM0dEChvaU77u4U4B2taHUtbQNaxLJPOcJ1XPzwoWwQ\u002B8D2ZXRFe51P2zAPdg5MV597XYE8jN6b5sR\u002BTTpEKLn5rZ3KAY4vrKlobCrkGT3CIli82YhCeW46QdzGUlcikkNJtcM"}-->
+
+<div class="login-stage theme-mist"><div class="login-aurora" aria-hidden="true"><span class="login-aurora__orb login-aurora__orb--a"></span>
+        <span class="login-aurora__orb login-aurora__orb--b"></span>
+        <span class="login-aurora__orb login-aurora__orb--c"></span>
+        <span class="login-aurora__grid"></span></div>
+
+    <div><section class="login-shell"><div class="login-aside"><span class="login-aside__ruler" aria-hidden="true"></span>
+
+                <div class="login-brand"><span class="login-brand__mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.4 12.6h4l2.5-6.2 3.6 12.2 2.5-6h5.2"/></svg></span>
+                    <div><div class="login-brand__name">SPD 智能体</div>
+                        <div class="login-brand__meta">Medical Supply Intelligence</div></div></div>
+
+                <h1 class="login-aside__headline">让每一件耗材<br>都在<em>需要它的时刻</em>到位</h1>
+
+                <p class="login-aside__lede">
+                    面向院内耗材供应链的运营视图：集中查看库存、消耗、预警与供应商履约数据，为后续业务流程提供统一入口。
+                </p>
+
+                <div class="login-points"><div class="login-point"><span class="login-point__index">01</span>
+                        <span>库存与消耗趋势 · 基于真实 API 数据</span>
+                        <span class="login-point__bar"></span></div>
+                    <div class="login-point"><span class="login-point__index">02</span>
+                        <span>安全库存与批次效期 · 风险统一呈现</span>
+                        <span class="login-point__bar"></span></div>
+                    <div class="login-point"><span class="login-point__index">03</span>
+                        <span>耗材主数据与供应商 · 集中查询</span>
+                        <span class="login-point__bar"></span></div></div></div>
+
+            <form class="login-form" __internal_preventDefault_onsubmit action="/login?ReturnUrl=%2F"><header class="login-form__head"><div><h2 class="login-form__title">账号登录</h2>
+                        <p class="login-form__subtitle">账号登录 · HttpOnly Cookie 会话 8 小时有效</p></div>
+                    <span class="pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.4 19 6v5.6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+                        HttpOnly Cookie
+                    </span></header><div class="login-form__fields"><div class="field   "><div class="field__shell"><span class="field__icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8.4" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+                            <input id="spd-user" class="field__input" type="text" value="" autocomplete="username" spellcheck="false" aria-describedby="spd-user-message" />
+                            <label class="field__label" for="spd-user">工号 / 用户名</label></div>
+                        <p id="spd-user-message" class="field__message field__message--hint"></p></div>
+
+                    <div class="field   "><div class="field__shell"><span class="field__icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.8" rx="2.6"/><path d="M8.4 10.4V8a3.6 3.6 0 0 1 7.2 0v2.4"/></svg></span>
+                            <input id="spd-password" class="field__input" type="password" value="" autocomplete="current-password" aria-describedby="spd-password-message" />
+                            <label class="field__label" for="spd-password">登录密码</label>
+                            <button class="field__toggle" type="button" tabindex="-1" title="&#x663E;&#x793A;&#x5BC6;&#x7801;" aria-label="&#x663E;&#x793A;&#x5BC6;&#x7801;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.6 12S6.2 5.8 12 5.8 21.4 12 21.4 12 17.8 18.2 12 18.2 2.6 12 2.6 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+                        <p id="spd-password-message" class="field__message field__message--hint"></p></div></div>
+
+                <div class="login-form__row"><label class="switch"><input type="checkbox" />
+                        <span class="switch__track"></span>
+                        <span>记住工号</span></label>
+
+                    <button class="login-form__link" type="button">
+                        忘记密码？
+                    </button></div>
+
+                <button class="login-submit " type="submit"><span class="login-submit__sheen" aria-hidden="true"></span>
+                    <span class="login-submit__content"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.8" rx="2.6"/><path d="M8.4 10.4V8a3.6 3.6 0 0 1 7.2 0v2.4"/></svg>
+                            <span>登录</span></span></button><div class="login-shortcuts"><p class="login-shortcuts__title">开发演示账号 · 点击仅填充工号</p>
+                        <div class="login-shortcuts__list"><button class="account-chip " type="button"><span class="account-chip__name">&#x672C;&#x5730;&#x8054;&#x8C03;&#x8D26;&#x53F7;</span>
+                                    <span class="account-chip__role">&#x4F9B;&#x5E94;&#x94FE;&#x7BA1;&#x7406;&#x5458;</span></button></div></div><div class="login-security"><span class="login-security__item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.6" y="10.4" width="14.8" height="9.8" rx="2.6"/><path d="M8.4 10.4V8a3.6 3.6 0 0 1 7.2 0v2.4"/></svg>HttpOnly Cookie 会话</span>
+                    <span class="login-security__item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3 2"/></svg>会话 8 小时自动失效</span>
+                    <span class="login-security__item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16"/><path d="M6 8h12"/><path d="m6 8-2.4 5.2a2.6 2.6 0 0 0 4.8 0z"/><path d="m18 8 2.4 5.2a2.6 2.6 0 0 1-4.8 0z"/></svg>服务端授权校验</span></div></form></section>
+
+        <p class="login-foot">© 2026 SPD 智能体 · 医疗耗材供应链决策平台</p></div></div><!--Blazor:{"prerenderId":"916340f8422741c0a9eb2c47579f2e9d"}-->
+            
+    <div id="blazor-error-ui">
+        应用发生异常，请刷新页面重试。
+        <a href class="reload">重新加载</a>
+        <a class="dismiss">×</a></div>
+    <script src="js/spd.js"></script>
+    <script src="_framework/blazor.web.js"></script></body></html><!--Blazor-Server-Component-State:CfDJ8MzMW63IYjFKnHDUXOkAF73pGgTfmaUBtfwDmH41C2G2zxFIVxeliDj+o3+Z65f7oXNsvnIMRD0SDSJWSva2bcyVK1xW1mD2MDcFm6FH8IOWq7Vch6qi+LBe/PcLjWUrpjeXF8xl8OLoF8vO7fKnKXqhdpnOfe2wgj3d+uyaZyy2I9SEjYKE3AEQhOf1ypHYzYQJ5HCW3X50XvVO+2i0Jcy7UCbfDA1acFPs0/nDlDd54IVSDZ48CYRxnJRI/8/Do0vwe6zsiuefwcrLcdkqka0QIYJsDwhOG09krShNceUd2m9Ow7hzSHeFSm9ximPvARcfP5aXMshJWyxJQMGoPigl8uHQyI0jr14xgTYeHCLN30FOrA45eub8VkQ+s7RM10tSEhuDH1bYe/KXkbZTA07A+r0QpRGtVoaf2HkzPzvHlgteXc8EwY9ZABmTfegG0c4+YHoGc676KpBBf3QZsCHCJI04O4T6vGUT+ge+wHkf4symQ9MqRpDB82d6FqB01YBeCMUJSdxpdpfhjOAslZJ8wK93F/N474QcR/8o1SHn-->

@@ -1,0 +1,381 @@
+@page "/login"
+@layout AuthLayout
+@rendermode InteractiveServer
+@inject IJSRuntime Js
+@inject NavigationManager Navigation
+@inject DemoAccountStore Accounts
+
+<PageTitle>登录 · SPD 智能体</PageTitle>
+
+<div class="login-stage theme-mist">
+    <div class="login-aurora" aria-hidden="true">
+        <span class="login-aurora__orb login-aurora__orb--a"></span>
+        <span class="login-aurora__orb login-aurora__orb--b"></span>
+        <span class="login-aurora__orb login-aurora__orb--c"></span>
+        <span class="login-aurora__grid"></span>
+    </div>
+
+    <div>
+        <section class="login-shell" @ref="_card">
+            <div class="login-aside">
+                <span class="login-aside__ruler" aria-hidden="true"></span>
+
+                <div class="login-brand">
+                    <span class="login-brand__mark"><Icon Name="activity" Size="22" Stroke="1.9" /></span>
+                    <div>
+                        <div class="login-brand__name">SPD 智能体</div>
+                        <div class="login-brand__meta">Medical Supply Intelligence</div>
+                    </div>
+                </div>
+
+                <h1 class="login-aside__headline">让每一件耗材<br />都在<em>需要它的时刻</em>到位</h1>
+
+                <p class="login-aside__lede">
+                    面向院内耗材供应链的运营视图：集中查看库存、消耗、预警与供应商履约数据，为后续业务流程提供统一入口。
+                </p>
+
+                <div class="login-points">
+                    <div class="login-point">
+                        <span class="login-point__index">01</span>
+                        <span>库存与消耗趋势 · 基于真实 API 数据</span>
+                        <span class="login-point__bar"></span>
+                    </div>
+                    <div class="login-point">
+                        <span class="login-point__index">02</span>
+                        <span>安全库存与批次效期 · 风险统一呈现</span>
+                        <span class="login-point__bar"></span>
+                    </div>
+                    <div class="login-point">
+                        <span class="login-point__index">03</span>
+                        <span>耗材主数据与供应商 · 集中查询</span>
+                        <span class="login-point__bar"></span>
+                    </div>
+                </div>
+            </div>
+
+            <form class="login-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+                <header class="login-form__head">
+                    <div>
+                        <h2 class="login-form__title">账号登录</h2>
+                        <p class="login-form__subtitle">账号登录 · HttpOnly Cookie 会话 8 小时有效</p>
+                    </div>
+                    <span class="pill">
+                        <Icon Name="shield" Size="14" />
+                        HttpOnly Cookie
+                    </span>
+                </header>
+
+                @if (_globalError is not null)
+                {
+                    <div class="login-alert" role="alert">
+                        <Icon Name="alert" Size="16" />
+                        <span>@_globalError</span>
+                    </div>
+                }
+
+                @if (_notice is not null)
+                {
+                    <div class="login-alert" role="status" style="border-color:rgba(15,106,102,.3);background:rgba(240,250,248,.9);color:#0f6a66">
+                        <Icon Name="check" Size="16" />
+                        <span>@_notice</span>
+                    </div>
+                }
+
+                <div class="login-form__fields">
+                    <div class="field @UsernameFieldClass">
+                        <div class="field__shell">
+                            <span class="field__icon"><Icon Name="user" Size="17" /></span>
+                            <input id="spd-user" class="field__input" type="text" value="@_username"
+                                   autocomplete="username" spellcheck="false"
+                                   aria-invalid="@(_usernameError is not null)"
+                                   aria-describedby="spd-user-message"
+                                   @oninput="OnUsernameInput" @onfocus="() => _usernameFocused = true"
+                                   @onblur="OnUsernameBlur" />
+                            <label class="field__label" for="spd-user">工号 / 用户名</label>
+                        </div>
+                        <p id="spd-user-message" class="field__message @(UsernameMessageClass)">
+                            @if (UsernameMessage.Length > 0)
+                            {
+                                <Icon Name="@UsernameMessageIcon" Size="13" />
+                                <span>@UsernameMessage</span>
+                            }
+                        </p>
+                    </div>
+
+                    <div class="field @PasswordFieldClass">
+                        <div class="field__shell">
+                            <span class="field__icon"><Icon Name="lock" Size="17" /></span>
+                            <input id="spd-password" class="field__input" type="@(_showPassword ? "text" : "password")"
+                                   value="@_password" autocomplete="current-password"
+                                   aria-invalid="@(_passwordError is not null)"
+                                   aria-describedby="spd-password-message"
+                                   @oninput="OnPasswordInput" @onfocus="() => _passwordFocused = true"
+                                   @onblur="OnPasswordBlur" />
+                            <label class="field__label" for="spd-password">登录密码</label>
+                            <button class="field__toggle" type="button" tabindex="-1"
+                                    title="@(_showPassword ? "隐藏密码" : "显示密码")"
+                                    aria-label="@(_showPassword ? "隐藏密码" : "显示密码")"
+                                    @onclick="() => _showPassword = !_showPassword">
+                                <Icon Name="@(_showPassword ? "eye-off" : "eye")" Size="17" />
+                            </button>
+                        </div>
+                        <p id="spd-password-message" class="field__message @(PasswordMessageClass)">
+                            @if (PasswordMessage.Length > 0)
+                            {
+                                <Icon Name="@PasswordMessageIcon" Size="13" />
+                                <span>@PasswordMessage</span>
+                            }
+                        </p>
+                    </div>
+                </div>
+
+                <div class="login-form__row">
+                    <label class="switch">
+                        <input type="checkbox" checked="@_remember" @onchange="OnRememberChanged" />
+                        <span class="switch__track"></span>
+                        <span>记住工号</span>
+                    </label>
+
+                    <button class="login-form__link" type="button" @onclick="ShowPasswordHelp">
+                        忘记密码？
+                    </button>
+                </div>
+
+                <button class="login-submit @(_success ? "login-submit--done" : null)" type="submit" disabled="@(_submitting || _success)">
+                    <span class="login-submit__sheen" aria-hidden="true"></span>
+                    <span class="login-submit__content">
+                        @if (_submitting && !_success)
+                        {
+                            <span class="login-submit__spinner" aria-hidden="true"></span>
+                            <span>正在验证…</span>
+                        }
+                        else if (_success)
+                        {
+                            <Icon Name="check" Size="18" Stroke="2.2" />
+                            <span>验证通过，正在进入</span>
+                        }
+                        else
+                        {
+                            <Icon Name="lock" Size="17" />
+                            <span>登录</span>
+                        }
+                    </span>
+                </button>
+
+                @if (Accounts.Enabled)
+                {
+                    <div class="login-shortcuts">
+                        <p class="login-shortcuts__title">开发演示账号 · 点击仅填充工号</p>
+                        <div class="login-shortcuts__list">
+                            @foreach (var account in Accounts.Shortcuts)
+                            {
+                                <button class="account-chip @(IsActiveAccount(account) ? "is-active" : null)" type="button"
+                                        @onclick="() => FillAccount(account)">
+                                    <span class="account-chip__name">@account.DisplayName</span>
+                                    <span class="account-chip__role">@account.Role</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="login-shortcuts">
+                        <p class="login-shortcuts__title">当前环境未启用演示账号登录</p>
+                        <p class="panel__meta">请在 Development 环境通过 User Secrets 配置 DemoAccount，或接入院内统一身份认证。</p>
+                    </div>
+                }
+
+                <div class="login-security">
+                    <span class="login-security__item"><Icon Name="lock" Size="13" />HttpOnly Cookie 会话</span>
+                    <span class="login-security__item"><Icon Name="clock" Size="13" />会话 8 小时自动失效</span>
+                    <span class="login-security__item"><Icon Name="scales" Size="13" />服务端授权校验</span>
+                </div>
+            </form>
+        </section>
+
+        <p class="login-foot">© 2026 SPD 智能体 · 医疗耗材供应链决策平台</p>
+    </div>
+</div>
+
+@code {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private ElementReference _card;
+
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private bool _remember;
+    private bool _showPassword;
+    private bool _usernameFocused;
+    private bool _passwordFocused;
+    private bool _usernameTouched;
+    private bool _passwordTouched;
+    private bool _submitted;
+    private bool _submitting;
+    private bool _success;
+
+    private string? _usernameError;
+    private string? _passwordError;
+    private string? _globalError;
+    private string? _notice;
+
+    private bool UsernameFilled => !string.IsNullOrWhiteSpace(_username);
+    private bool PasswordFilled => !string.IsNullOrEmpty(_password);
+
+    private string UsernameFieldClass => string.Join(' ',
+        UsernameFilled ? "is-filled" : null,
+        _usernameFocused ? "is-focus" : null,
+        _usernameError is not null ? "is-invalid" : UsernameFilled ? "is-valid" : null);
+
+    private string PasswordFieldClass => string.Join(' ',
+        PasswordFilled ? "is-filled" : null,
+        _passwordFocused ? "is-focus" : null,
+        _passwordError is not null ? "is-invalid" : PasswordFilled ? "is-valid" : null);
+
+    private string UsernameMessage => _usernameError
+        ?? (_usernameTouched || _usernameFocused ? "支持院内工号或统一身份账号" : string.Empty);
+
+    private string PasswordMessage => _passwordError
+        ?? (_passwordTouched || _passwordFocused ? "密码由本地开发配置提供，区分大小写" : string.Empty);
+
+    private string UsernameMessageClass => _usernameError is not null ? "field__message--error" : "field__message--hint";
+
+    private string PasswordMessageClass => _passwordError is not null ? "field__message--error" : "field__message--hint";
+
+    private string UsernameMessageIcon => _usernameError is not null ? "alert" : "check";
+
+    private string PasswordMessageIcon => _passwordError is not null ? "alert" : "shield";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // 指针跟随高光（仅在浏览器端可用）
+        await Js.InvokeVoidAsync("spd.trackPointer", _card);
+
+        // 恢复上次记录的工号，缩短重复登录路径
+        var remembered = await Js.InvokeAsync<string>("spd.rememberedUser");
+        if (!string.IsNullOrWhiteSpace(remembered))
+        {
+            _username = remembered;
+            _remember = true;
+            StateHasChanged();
+        }
+    }
+
+    private void OnUsernameInput(ChangeEventArgs args)
+    {
+        _username = args.Value?.ToString() ?? string.Empty;
+        if (_usernameTouched || _submitted)
+        {
+            ValidateUsername();
+        }
+    }
+
+    private void OnPasswordInput(ChangeEventArgs args)
+    {
+        _password = args.Value?.ToString() ?? string.Empty;
+        if (_passwordTouched || _submitted)
+        {
+            ValidatePassword();
+        }
+    }
+
+    private void OnUsernameBlur()
+    {
+        _usernameFocused = false;
+        _usernameTouched = true;
+        ValidateUsername();
+    }
+
+    private void OnPasswordBlur()
+    {
+        _passwordFocused = false;
+        _passwordTouched = true;
+        ValidatePassword();
+    }
+
+    private void OnRememberChanged(ChangeEventArgs args) =>
+        _remember = args.Value is true;
+
+    private void ValidateUsername()
+    {
+        var value = _username.Trim();
+        _usernameError = string.IsNullOrEmpty(value)
+            ? "请输入工号或用户名"
+            : value.Length < 2 ? "工号至少需要 2 个字符" : null;
+    }
+
+    private void ValidatePassword()
+    {
+        _passwordError = string.IsNullOrEmpty(_password)
+            ? "请输入登录密码"
+            : _password.Length < 6 ? "密码长度至少 6 位" : null;
+    }
+
+    private bool IsActiveAccount(DemoAccountOption account) =>
+        string.Equals(_username.Trim(), account.Username, StringComparison.OrdinalIgnoreCase);
+
+    private void FillAccount(DemoAccountOption account)
+    {
+        _username = account.Username;
+        _password = string.Empty;
+        _globalError = null;
+        _notice = $"已填充 {account.DisplayName} · {account.Role} 的演示工号，请手动输入密码。";
+        _usernameError = null;
+        _passwordError = null;
+    }
+
+    private void ShowPasswordHelp() =>
+        _notice = "当前项目尚未接入统一身份服务台。请联系系统管理员处理账号或密码问题。";
+
+    private async Task SubmitAsync()
+    {
+        _submitted = true;
+        _notice = null;
+        ValidateUsername();
+        ValidatePassword();
+
+        if (_usernameError is not null || _passwordError is not null)
+        {
+            _globalError = null;
+            return;
+        }
+
+        _submitting = true;
+        _globalError = null;
+
+        LoginResponse? result;
+        try
+        {
+            var payload = await Js.InvokeAsync<string>("spd.login", _username.Trim(), _password, _remember);
+            result = JsonSerializer.Deserialize<LoginResponse>(payload, JsonOptions);
+        }
+        catch (Exception exception) when (exception is JSException or JsonException or InvalidOperationException)
+        {
+            result = new LoginResponse(false, "认证服务暂时不可用，请稍后重试。", null);
+        }
+
+        if (result is null || !result.Ok)
+        {
+            _submitting = false;
+            _globalError = result?.Message ?? "工号或密码不正确，请重新输入。";
+            return;
+        }
+
+        await Js.InvokeVoidAsync("spd.rememberUser", _remember ? _username.Trim() : string.Empty);
+
+        _success = true;
+        StateHasChanged();
+
+        // 留出成功动效的时间，让反馈可被感知
+        await Task.Delay(620);
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+}
+
+

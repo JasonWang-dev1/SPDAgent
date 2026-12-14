@@ -1,0 +1,507 @@
+@page "/"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject ISpdDataService Data
+@inject IJSRuntime Js
+
+<PageTitle>智能概览 · SPD 智能体</PageTitle>
+
+<div class="dash @(_mounted ? "is-mounted" : null)" @ref="_cardRef">
+    <div class="page-head">
+        <div>
+            <h2 class="page-head__title">全院耗材运行全景</h2>
+            <p class="page-head__desc">
+                @if (_snapshot is not null)
+                {
+                    <span>数据截止 @_snapshot.GeneratedAt.ToLocalTime().ToString("HH:mm:ss") · 每 10 秒自动刷新 · 当前视角：@_snapshot.RangeLabel</span>
+                }
+                else
+                {
+                    <span>正在连接 SPD API 获取真实业务数据</span>
+                }
+            </p>
+        </div>
+
+        <div class="toolbar">
+            <div class="segmented" role="tablist" aria-label="时间范围">
+                @foreach (var range in Ranges)
+                {
+                    <button type="button" role="tab" aria-selected="@(_range == range.Value)"
+                            class="@(_range == range.Value ? "is-active" : null)"
+                            disabled="@(_loading || _refreshing)"
+                            @onclick="() => SelectRangeAsync(range.Value)">
+                        @range.Label
+                    </button>
+                }
+            </div>
+
+            <button class="icon-btn" type="button" title="刷新看板数据" aria-label="刷新看板数据"
+                    disabled="@(_loading || _refreshing)" @onclick="RefreshAsync">
+                <Icon Name="refresh" Size="17" />
+            </button>
+        </div>
+    </div>
+
+    @if (_errorMessage is not null)
+    {
+        <div class="data-state data-state--error" role="alert">
+            <Icon Name="alert" Size="16" />
+            <span>@_errorMessage</span>
+            @if (_snapshot is not null)
+            {
+                <span class="data-state__hint">当前展示的是上次成功获取的数据。</span>
+            }
+        </div>
+    }
+
+    @if (_snapshot is null)
+    {
+        <div class="data-state data-state--loading" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>正在获取看板数据…</span>
+        </div>
+    }
+    else
+    {
+        @if (_refreshing)
+        {
+            <div class="data-state data-state--loading" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>正在刷新 @_snapshot.RangeLabel 数据…</span>
+            </div>
+        }
+
+        <section class="kpi-grid" aria-label="关键指标">
+            @for (var index = 0; index < _snapshot.Kpis.Count; index++)
+            {
+                <KpiCard Metric="_snapshot.Kpis[index]" Delay="@(index * 70)" />
+            }
+        </section>
+
+        <section class="dash-grid">
+            <article class="panel panel--trend" style="--accent:#23e0c4; animation-delay:80ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">耗材出入库金额趋势</h3>
+                    <span class="panel__meta">@_snapshot.RangeLabel · 单位 万元</span>
+                    <div class="panel__tools">
+                        <span class="pill pill--aqua">
+                            <Icon Name="activity" Size="13" />
+                            峰值 @PeakLabel
+                        </span>
+                    </div>
+                </header>
+                <div class="panel__body">
+                    @if (CanDrawTrend)
+                    {
+                        <TrendChart Series="_snapshot.FlowSeries" Labels="_snapshot.FlowLabels"
+                                    AriaLabel="耗材出入库金额趋势图" />
+                    }
+                    else
+                    {
+                        <p class="empty-hint">所选时间段暂无出入库作业数据。</p>
+                    }
+                </div>
+            </article>
+
+            <article class="panel panel--donut" style="--accent:#7c9cf5; animation-delay:140ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">耗材分类金额占比</h3>
+                    <span class="panel__meta">@_snapshot.RangeLabel</span>
+                </header>
+                <div class="panel__body">
+                    @if (_snapshot.CategoryShares.Count > 0)
+                    {
+                        <DonutChart Slices="_snapshot.CategoryShares" CenterLabel="合计金额"
+                                    CenterValue="@($"{CategoryTotal:#,0.0} 万")" />
+                    }
+                    else
+                    {
+                        <p class="empty-hint">暂无可计算的库存金额分类。</p>
+                    }
+                </div>
+            </article>
+
+            <article class="panel panel--rank" style="--accent:#9b8cff; animation-delay:200ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">科室消耗排行</h3>
+                    <span class="panel__meta">TOP @_snapshot.DepartmentRanking.Count</span>
+                </header>
+                <div class="panel__body">
+                    @if (_snapshot.DepartmentRanking.Count > 0)
+                    {
+                        <div class="rank-list">
+                            @for (var index = 0; index < _snapshot.DepartmentRanking.Count; index++)
+                            {
+                                var item = _snapshot.DepartmentRanking[index];
+                                <div class="rank-row" title="@item.Sub">
+                                    <span class="rank-row__index">@((index + 1).ToString("00"))</span>
+                                    <span class="rank-row__label">@item.Label</span>
+                                    <span class="rank-row__track">
+                                        <span class="rank-row__fill" style="--w:@Bar(item.Value)%"></span>
+                                    </span>
+                                    <span class="rank-row__value num">
+                                        @item.Value.ToString("#,0.0")<small>@item.Unit</small>
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="empty-hint">所选时间段暂无科室消耗记录。</p>
+                    }
+                </div>
+            </article>
+
+            <article class="panel panel--turnover" style="--accent:#f5b451; animation-delay:260ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">库存周转健康度</h3>
+                    <span class="panel__meta">目标 ≤ 21 天</span>
+                </header>
+                <div class="panel__body">
+                    <GaugeChart Metric="_snapshot.Turnover" />
+                </div>
+            </article>
+
+            <article class="panel panel--live" style="--accent:#4ed08a; animation-delay:320ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">最近出入库事件</h3>
+                    <span class="panel__meta">@_snapshot.LiveEvents.Count 条 · API 聚合</span>
+                    <div class="panel__tools">
+                        <span class="pill pill--mint">
+                            <span class="dot dot--live"></span>
+                            真实数据
+                        </span>
+                    </div>
+                </header>
+                <div class="panel__body">
+                    @if (ActivitySeries.Count >= 2)
+                    {
+                        <div style="margin-bottom:10px">
+                            <Sparkline Values="ActivitySeries" Color="#4ed08a" />
+                        </div>
+                    }
+                    @if (_snapshot.LiveEvents.Count == 0)
+                    {
+                        <p class="empty-hint">近 60 天暂无出入库事件。</p>
+                    }
+                    else
+                    {
+                        <div class="live-feed">
+                            @for (var index = 0; index < _snapshot.LiveEvents.Count; index++)
+                            {
+                                var item = _snapshot.LiveEvents[index];
+                                <div class="live-item">
+                                    <span class="live-item__kind">@item.Kind</span>
+                                    <span class="live-item__detail">
+                                        <strong>@item.Title</strong>
+                                        <span class="live-item__sub">@item.Detail</span>
+                                    </span>
+                                    <span class="live-item__time">@item.At.ToString("MM-dd HH:mm")</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </article>
+
+            <article class="panel panel--heat" style="--accent:#23e0c4; animation-delay:380ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">库存作业活跃度</h3>
+                    <span class="panel__meta">按周 × 时段统计出入库作业次数</span>
+                    <div class="panel__tools">
+                        <span class="pill">低</span>
+                        <span class="pill pill--aqua">高</span>
+                    </div>
+                </header>
+                <div class="panel__body">
+                    @if (_heatRows.Count == 0)
+                    {
+                        <p class="empty-hint">暂无可用于热力分析的出入库作业记录。</p>
+                    }
+                    else
+                    {
+                        <div class="heat-map">
+                            @foreach (var row in _heatRows)
+                            {
+                                <div class="heat">
+                                    @foreach (var cell in row)
+                                    {
+                                        <span class="heat__cell" style="--i:@cell.Intensity.ToString("0.00", CultureInfo.InvariantCulture)"
+                                              title="@HeatTitle(cell)"></span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="heat__axis">
+                            <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+                        </div>
+                    }
+                </div>
+            </article>
+
+            <article class="panel panel--alerts" style="--accent:#ff6b7a; animation-delay:440ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">库存与效期预警</h3>
+                    <span class="panel__meta">共 @_snapshot.Alerts.Count 项 · 按优先级排序</span>
+                    <div class="panel__tools">
+                        <a class="btn btn--ghost" href="/alerts">查看全部</a>
+                    </div>
+                </header>
+                <div class="panel__body">
+                    @if (_snapshot.Alerts.Count == 0)
+                    {
+                        <p class="empty-hint">当前没有库存或效期预警。</p>
+                    }
+                    else
+                    {
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>耗材</th>
+                                    <th>类型</th>
+                                    <th>库存覆盖率</th>
+                                    <th>级别</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var alert in _snapshot.Alerts.Take(5))
+                                {
+                                    <tr title="@alert.Suggestion">
+                                        <td>
+                                            <span class="data-table__primary">
+                                                <strong>@alert.Name</strong>
+                                                <span>@alert.Code · @alert.Message</span>
+                                            </span>
+                                        </td>
+                                        <td>@alert.Kind</td>
+                                        <td>
+                                            <span class="coverage">
+                                                <span class="coverage__track">
+                                                    <span class="coverage__fill"
+                                                          style="width:@Math.Min(alert.Coverage, 100).ToString("0.#", CultureInfo.InvariantCulture)%;background:@SeverityColor(alert.Severity)">
+                                                    </span>
+                                                </span>
+                                                <span class="coverage__text">@alert.Coverage.ToString("0.#", CultureInfo.InvariantCulture)%</span>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="severity @SeverityClass(alert.Severity)">
+                                                <Icon Name="alert" Size="13" />
+                                                @SeverityText(alert.Severity)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </article>
+
+            <article class="panel panel--insight" style="--accent:#9b8cff; animation-delay:500ms">
+                <header class="panel__head">
+                    <h3 class="panel__title">智能体洞察</h3>
+                    <span class="panel__meta">基于真实库存、消耗与出入库作业聚合</span>
+                    <div class="panel__tools">
+                        <span class="pill pill--violet">
+                            <Icon Name="agent" Size="13" />
+                            规则洞察
+                        </span>
+                    </div>
+                </header>
+                <div class="panel__body">
+                    @if (_snapshot.Insights.Count == 0)
+                    {
+                        <p class="empty-hint">当前没有可生成的洞察结论。</p>
+                    }
+                    else
+                    {
+                        <div class="insight-list">
+                            @for (var index = 0; index < _snapshot.Insights.Count; index++)
+                            {
+                                <div class="insight-item">
+                                    <span class="insight-item__index">@((index + 1).ToString("00"))</span>
+                                    <span>@_snapshot.Insights[index]</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </article>
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly (SpdRange Value, string Label)[] Ranges =
+    [
+        (SpdRange.Today, "今日"),
+        (SpdRange.Week, "近 7 日"),
+        (SpdRange.Month, "近 30 日")
+    ];
+
+    private SpdRange _range = SpdRange.Today;
+    private DashboardSnapshot? _snapshot;
+    private List<IReadOnlyList<HeatCell>> _heatRows = [];
+    private CancellationTokenSource? _refreshCts;
+    private Task? _refreshTask;
+    private ElementReference _cardRef;
+    private bool _mounted;
+    private bool _loading = true;
+    private bool _refreshing;
+    private string? _errorMessage;
+
+    private double CategoryTotal => _snapshot?.CategoryShares.Sum(item => item.Value) ?? 0;
+
+    private string PeakLabel =>
+        $"{_snapshot?.FlowSeries.SelectMany(item => item.Values).DefaultIfEmpty(0).Max() ?? 0:#,0.0} 万元";
+
+    private bool CanDrawTrend =>
+        _snapshot is not null
+        && _snapshot.FlowLabels.Count >= 2
+        && _snapshot.FlowSeries.Count > 0
+        && _snapshot.FlowSeries.All(item => item.Values.Count >= 2);
+
+    private IReadOnlyList<double> ActivitySeries
+    {
+        get
+        {
+            if (_snapshot is null || _snapshot.FlowSeries.Count == 0)
+            {
+                return [];
+            }
+
+            var count = _snapshot.FlowSeries.Max(item => item.Values.Count);
+            return Enumerable.Range(0, count)
+                .Select(index => _snapshot.FlowSeries.Sum(series =>
+                    index < series.Values.Count ? series.Values[index] : 0))
+                .ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _refreshCts = new CancellationTokenSource();
+        await LoadAsync(_range, background: false, _refreshCts.Token);
+        _refreshTask = AutoRefreshAsync(_refreshCts.Token);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _mounted = true;
+        StateHasChanged();
+        await Js.InvokeVoidAsync("spd.trackPointer", _cardRef);
+    }
+
+    private async Task AutoRefreshAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (!_refreshing)
+                    {
+                        await LoadAsync(_range, background: true, cancellationToken);
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task LoadAsync(SpdRange range, bool background, CancellationToken cancellationToken)
+    {
+        _range = range;
+        if (background && _snapshot is not null)
+        {
+            _refreshing = true;
+        }
+        else if (_snapshot is null)
+        {
+            _loading = true;
+        }
+
+        try
+        {
+            var snapshot = await Data.GetDashboardAsync(range, cancellationToken: cancellationToken);
+            _snapshot = snapshot;
+            _heatRows = snapshot.StockHeat
+                .GroupBy(cell => cell.Row)
+                .OrderBy(group => group.Key)
+                .Select(group => (IReadOnlyList<HeatCell>)group.OrderBy(cell => cell.Column).ToList())
+                .ToList();
+            _errorMessage = null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            _errorMessage = exception is SpdDataServiceException
+                ? exception.Message
+                : "加载看板数据失败，请检查 SPD API 与数据库状态。";
+        }
+        finally
+        {
+            _loading = false;
+            _refreshing = false;
+        }
+    }
+
+    private Task SelectRangeAsync(SpdRange range) =>
+        _range == range ? Task.CompletedTask : LoadAsync(range, background: false, CancellationToken.None);
+
+    private Task RefreshAsync() => LoadAsync(_range, background: false, CancellationToken.None);
+
+    private double Bar(double value)
+    {
+        var max = _snapshot?.DepartmentRanking.Select(item => item.Value).DefaultIfEmpty(1).Max() ?? 1;
+        return max <= 0 ? 0 : Math.Round(value / max * 100, 1);
+    }
+
+    private static string HeatTitle(HeatCell cell)
+    {
+        string[] weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+        var weekday = cell.Row >= 0 && cell.Row < weekdays.Length ? weekdays[cell.Row] : "未知";
+        return $"{weekday} {cell.Column * 1.5:00}:00 · 活跃度 {cell.Intensity * 100:0}%";
+    }
+
+    private static string SeverityClass(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Critical => "severity--critical",
+        AlertSeverity.Warning => "severity--warning",
+        _ => "severity--info"
+    };
+
+    private static string SeverityText(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Critical => "紧急",
+        AlertSeverity.Warning => "警告",
+        _ => "提示"
+    };
+
+    private static string SeverityColor(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Critical => "#ff6b7a",
+        AlertSeverity.Warning => "#f5b451",
+        _ => "#7c9cf5"
+    };
+
+    public void Dispose()
+    {
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+    }
+}

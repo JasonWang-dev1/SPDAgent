@@ -1,0 +1,56 @@
+@* 指标卡迷你趋势：使用 viewBox 归一化 + non-scaling-stroke，任意宽度下描边恒定 *@
+<svg class="spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+        <linearGradient id="@_areaId" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="@Color" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="@Color" stop-opacity="0" />
+        </linearGradient>
+    </defs>
+    <path class="spark__area" d="@_areaPath" fill="url(#@_areaId)" />
+    <path class="spark__line" d="@_linePath" stroke="@Color" pathLength="1" vector-effect="non-scaling-stroke" />
+</svg>
+
+@code {
+    private static int _sequence;
+
+    private readonly string _areaId = $"spark-{Interlocked.Increment(ref _sequence)}";
+
+    private string _linePath = string.Empty;
+    private string _areaPath = string.Empty;
+
+    /// <summary>趋势数值</summary>
+    [Parameter] public IReadOnlyList<double> Values { get; set; } = [];
+
+    /// <summary>线条颜色</summary>
+    [Parameter] public string Color { get; set; } = "#23e0c4";
+
+    protected override void OnParametersSet()
+    {
+        const double width = 120;
+        const double height = 34;
+        const double padding = 3;
+
+        if (Values.Count < 2)
+        {
+            _linePath = string.Empty;
+            _areaPath = string.Empty;
+            return;
+        }
+
+        var max = Values.Max();
+        var min = Values.Min();
+        var span = Math.Max(max - min, 0.0001);
+        var step = width / (Values.Count - 1);
+
+        var points = Values
+            .Select((value, index) => (
+                X: index * step,
+                Y: padding + (1 - (value - min) / span) * (height - padding * 2)))
+            .ToList();
+
+        _linePath = string.Join(" ", points.Select((point, index) =>
+            $"{(index == 0 ? "M" : "L")}{point.X.ToString("0.##", CultureInfo.InvariantCulture)},{point.Y.ToString("0.##", CultureInfo.InvariantCulture)}"));
+
+        _areaPath = $"{_linePath} L {width.ToString("0.##", CultureInfo.InvariantCulture)},{height.ToString("0.##", CultureInfo.InvariantCulture)} L 0,{height.ToString("0.##", CultureInfo.InvariantCulture)} Z";
+    }
+}

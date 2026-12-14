@@ -1,0 +1,746 @@
+/* ==========================================================================
+   登录页：低饱和度渐变舞台 + 磨砂玻璃登录卡片
+   设计目标：降低认知负荷、缩短登录路径、安全与便捷并重
+   ========================================================================== */
+
+.login-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--sp-6) var(--sp-5);
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 12% 8%, #ffffff 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(100% 80% at 88% 12%, #dfeef0 0%, rgba(223, 238, 240, 0) 60%),
+    linear-gradient(168deg, var(--mist-0) 0%, var(--mist-1) 42%, var(--mist-2) 78%, var(--mist-3) 100%);
+  color: var(--slate-1);
+}
+
+/* 背景层：缓慢漂移的柔光与精密网格，营造呼吸感 */
+.login-aurora {
+  position: absolute;
+  inset: -18%;
+  pointer-events: none;
+}
+
+.login-aurora__orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.7;
+}
+
+.login-aurora__orb--a {
+  width: 46vw;
+  height: 46vw;
+  left: 6%;
+  top: 4%;
+  background: radial-gradient(circle at 35% 35%, rgba(163, 206, 200, 0.85), rgba(163, 206, 200, 0) 68%);
+  animation: orb-drift-a 26s ease-in-out infinite;
+}
+
+.login-aurora__orb--b {
+  width: 40vw;
+  height: 40vw;
+  right: 4%;
+  bottom: 2%;
+  background: radial-gradient(circle at 60% 40%, rgba(178, 205, 226, 0.8), rgba(178, 205, 226, 0) 66%);
+  animation: orb-drift-b 32s ease-in-out infinite;
+}
+
+.login-aurora__orb--c {
+  width: 26vw;
+  height: 26vw;
+  right: 28%;
+  top: 8%;
+  background: radial-gradient(circle at 50% 50%, rgba(214, 226, 208, 0.75), rgba(214, 226, 208, 0) 70%);
+  animation: orb-drift-c 22s ease-in-out infinite;
+}
+
+@keyframes orb-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, 4%, 0) scale(1.06); }
+}
+
+@keyframes orb-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.04); }
+  50% { transform: translate3d(-4%, -3%, 0) scale(1); }
+}
+
+@keyframes orb-drift-c {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-3%, 5%, 0); }
+}
+
+.login-aurora__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(18, 36, 44, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(18, 36, 44, 0.055) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(115% 90% at 50% 40%, #000 30%, transparent 78%);
+  -webkit-mask-image: radial-gradient(115% 90% at 50% 40%, #000 30%, transparent 78%);
+}
+
+/* ---------- 卡片主体 ---------- */
+.login-shell {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  width: min(950px, 100%);
+  border-radius: var(--r-xl);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.52));
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  animation: card-rise 680ms var(--ease-out) both;
+}
+
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(22px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* 顶部扫描线：进入页面时的一次性高光扫过 */
+.login-shell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -30%;
+  width: 30%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(15, 106, 102, 0.75), transparent);
+  animation: card-scan 1600ms var(--ease-out) 240ms both;
+}
+
+@keyframes card-scan {
+  from { left: -30%; opacity: 0; }
+  25% { opacity: 1; }
+  to { left: 100%; opacity: 0; }
+}
+
+/* 跟随指针的高光，让玻璃面有真实反光 */
+.login-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    340px circle at var(--mx, 30%) var(--my, 12%),
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0) 62%);
+  opacity: 0.75;
+  transition: opacity var(--t-slow) var(--ease-out);
+}
+
+/* ---------- 左侧品牌栏 ---------- */
+.login-aside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding: var(--sp-7) var(--sp-6);
+  background: linear-gradient(178deg, rgba(15, 106, 102, 0.1), rgba(15, 106, 102, 0.02) 55%, rgba(255, 255, 255, 0));
+  border-right: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+/* 工业仪表刻度尺：强化“精密”的语义 */
+.login-aside__ruler {
+  position: absolute;
+  left: 0;
+  top: 48px;
+  bottom: 48px;
+  width: 10px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(15, 106, 102, 0.35) 0 1px,
+    transparent 1px 10px);
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+}
+
+.login-aside__ruler::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18%;
+  width: 4px;
+  height: 64px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, var(--forest), rgba(15, 106, 102, 0.2));
+  animation: ruler-glide 6.5s var(--ease-out) infinite;
+}
+
+@keyframes ruler-glide {
+  0%, 100% { top: 12%; opacity: 0.85; }
+  50% { top: 68%; opacity: 1; }
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  animation: rise-in 620ms var(--ease-out) 120ms both;
+}
+
+.login-brand__mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(150deg, var(--forest), var(--forest-deep));
+  box-shadow: 0 14px 26px -16px rgba(11, 79, 76, 0.9);
+  color: #eafaf7;
+}
+
+.login-brand__name {
+  font-family: var(--font-display);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  color: var(--slate-1);
+}
+
+.login-brand__meta {
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--slate-3);
+  font-family: var(--font-mono);
+}
+
+.login-aside__headline {
+  margin-top: var(--sp-5);
+  font-size: 27px;
+  line-height: 1.34;
+  letter-spacing: 0.01em;
+  color: var(--slate-1);
+  animation: rise-in 620ms var(--ease-out) 200ms both;
+}
+
+.login-aside__headline em {
+  font-style: normal;
+  color: var(--forest);
+  box-shadow: inset 0 -0.42em 0 rgba(35, 224, 196, 0.22);
+}
+
+.login-aside__lede {
+  margin-top: var(--sp-3);
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--slate-2);
+  animation: rise-in 620ms var(--ease-out) 280ms both;
+}
+
+.login-points {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: auto;
+  padding-top: var(--sp-5);
+  animation: rise-in 620ms var(--ease-out) 360ms both;
+}
+
+.login-point {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: 12.5px;
+  color: var(--slate-2);
+}
+
+.login-point__index {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--forest);
+  letter-spacing: 0.06em;
+}
+
+.login-point__bar {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(15, 106, 102, 0.28), transparent);
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- 右侧表单栏 ---------- */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding: var(--sp-7) var(--sp-6);
+  background: linear-gradient(200deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12));
+}
+
+.login-form__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  animation: rise-in 620ms var(--ease-out) 160ms both;
+}
+
+.login-form__title {
+  font-size: 21px;
+  letter-spacing: 0.02em;
+}
+
+.login-form__subtitle {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--slate-3);
+}
+
+.login-form__fields {
+  display: grid;
+  gap: var(--sp-4);
+  animation: rise-in 620ms var(--ease-out) 240ms both;
+}
+
+/* 动态表单字段 */
+.field {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+
+.field__shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 52px;
+  padding: 0 14px 0 44px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(18, 36, 44, 0.18);
+  background: rgba(255, 255, 255, 0.72);
+  transition: border-color var(--t-base) var(--ease-out), box-shadow var(--t-base) var(--ease-out),
+    background var(--t-base) var(--ease-out);
+}
+
+.field__shell:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.field__icon {
+  position: absolute;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--slate-3);
+  transition: color var(--t-base) var(--ease-out), transform var(--t-base) var(--ease-spring);
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--slate-1);
+  font-size: 14.5px;
+  letter-spacing: 0.02em;
+  outline: none;
+}
+
+.field__input::placeholder {
+  color: var(--slate-3);
+  letter-spacing: 0.04em;
+}
+
+/* 浮动标签：聚焦或有内容时上浮 */
+.field__label {
+  position: absolute;
+  left: 44px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  color: var(--slate-3);
+  pointer-events: none;
+  transition: all var(--t-base) var(--ease-out);
+}
+
+.field.is-filled .field__label,
+.field.is-focus .field__label {
+  top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--forest);
+}
+
+.field.is-filled .field__input,
+.field.is-focus .field__input {
+  padding-top: 14px;
+}
+
+/* 浏览器自动填充时同样上浮标签，避免标签与填入的账号密码重叠 */
+.field__input:-webkit-autofill {
+  padding-top: 14px;
+}
+
+.field__input:-webkit-autofill + .field__label {
+  top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--forest);
+}
+
+.field.is-focus .field__shell {
+  border-color: rgba(15, 106, 102, 0.5);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(15, 106, 102, 0.1);
+}
+
+.field.is-focus .field__icon {
+  color: var(--forest);
+  transform: scale(1.06);
+}
+
+.field.is-invalid .field__shell {
+  border-color: rgba(196, 74, 84, 0.55);
+  background: rgba(255, 246, 246, 0.9);
+  animation: field-shake 380ms var(--ease-out);
+}
+
+.field.is-invalid .field__icon {
+  color: #c44a54;
+}
+
+.field.is-valid .field__shell {
+  border-color: rgba(15, 106, 102, 0.3);
+}
+
+@keyframes field-shake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-5px); }
+  44% { transform: translateX(4px); }
+  68% { transform: translateX(-2px); }
+}
+
+.field__toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--slate-3);
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
+}
+
+.field__toggle:hover {
+  color: var(--forest);
+  background: rgba(15, 106, 102, 0.08);
+}
+
+.field__message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+  padding-left: 2px;
+  font-size: 12px;
+  color: var(--slate-3);
+  animation: rise-in 260ms var(--ease-out) both;
+}
+
+.field__message--error {
+  color: #b8404b;
+}
+
+.field__message--hint {
+  color: var(--slate-3);
+}
+
+/* ---------- 表单辅助行 ---------- */
+.login-form__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: 12.5px;
+  color: var(--slate-2);
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch__track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(18, 36, 44, 0.16);
+  transition: background var(--t-base) var(--ease-out);
+}
+
+.switch__track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(18, 36, 44, 0.24);
+  transition: transform var(--t-base) var(--ease-spring);
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch input:checked + .switch__track {
+  background: linear-gradient(120deg, var(--forest), #12897f);
+}
+
+.switch input:checked + .switch__track::after {
+  transform: translateX(16px);
+}
+
+.switch input:focus-visible + .switch__track {
+  box-shadow: 0 0 0 3px rgba(15, 106, 102, 0.25);
+}
+
+.login-form__link {
+  color: var(--forest);
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: 12.5px;
+  border-bottom: 1px solid rgba(15, 106, 102, 0.28);
+  transition: border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+}
+
+.login-form__link:hover {
+  color: var(--forest-deep);
+  border-color: var(--forest-deep);
+}
+
+/* ---------- 登录按钮 ---------- */
+.login-submit {
+  position: relative;
+  width: 100%;
+  height: 52px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: linear-gradient(120deg, var(--forest) 0%, #0e7d74 52%, #11998c 100%);
+  color: #effbf8;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 20px 40px -24px rgba(11, 79, 76, 0.95);
+  transition: transform var(--t-base) var(--ease-out), box-shadow var(--t-base) var(--ease-out),
+    filter var(--t-base) var(--ease-out);
+}
+
+.login-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 26px 46px -24px rgba(11, 79, 76, 1);
+  filter: saturate(1.08);
+}
+
+.login-submit:active:not(:disabled) {
+  transform: translateY(1px) scale(0.995);
+}
+
+.login-submit:disabled {
+  cursor: progress;
+  filter: saturate(0.85);
+}
+
+/* 掠过式高光 */
+.login-submit__sheen {
+  position: absolute;
+  inset: 0 auto 0 -40%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: skewX(-18deg);
+  transition: left var(--t-slow) var(--ease-out);
+}
+
+.login-submit:hover:not(:disabled) .login-submit__sheen {
+  left: 120%;
+}
+
+.login-submit__content {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+
+.login-submit__spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: spin 780ms linear infinite;
+}
+
+.login-submit--done {
+  background: linear-gradient(120deg, #0e7d74, var(--mint));
+}
+
+/* ---------- 快捷账号 ---------- */
+.login-shortcuts {
+  display: grid;
+  gap: var(--sp-3);
+  animation: rise-in 620ms var(--ease-out) 320ms both;
+}
+
+.login-shortcuts__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: var(--slate-3);
+  text-transform: uppercase;
+}
+
+.login-shortcuts__title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(18, 36, 44, 0.14), transparent);
+}
+
+.login-shortcuts__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.account-chip {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(18, 36, 44, 0.1);
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: transform var(--t-base) var(--ease-out), border-color var(--t-base) var(--ease-out),
+    background var(--t-base) var(--ease-out), box-shadow var(--t-base) var(--ease-out);
+}
+
+.account-chip:hover {
+  transform: translateY(-2px);
+  border-color: rgba(15, 106, 102, 0.4);
+  background: #fff;
+  box-shadow: 0 16px 30px -22px rgba(11, 79, 76, 0.8);
+}
+
+.account-chip.is-active {
+  border-color: rgba(15, 106, 102, 0.55);
+  background: rgba(15, 106, 102, 0.08);
+}
+
+.account-chip__name {
+  font-size: 12.5px;
+  color: var(--slate-1);
+  font-weight: 600;
+}
+
+.account-chip__role {
+  font-size: 11px;
+  color: var(--slate-3);
+}
+
+/* ---------- 全局错误提示 ---------- */
+.login-alert {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 11px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(196, 74, 84, 0.32);
+  background: rgba(255, 240, 241, 0.9);
+  color: #9c3742;
+  font-size: 12.5px;
+  animation: rise-in 280ms var(--ease-out) both;
+}
+
+/* ---------- 安全说明 ---------- */
+.login-security {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px dashed rgba(18, 36, 44, 0.12);
+  font-size: 11.5px;
+  color: var(--slate-3);
+  animation: rise-in 620ms var(--ease-out) 400ms both;
+}
+
+.login-security__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.login-foot {
+  position: relative;
+  z-index: 1;
+  margin-top: var(--sp-6);
+  font-size: 11.5px;
+  color: var(--slate-3);
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 900px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .login-aside {
+    padding: var(--sp-6) var(--sp-5) var(--sp-4);
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  }
+
+  .login-aside__ruler,
+  .login-points {
+    display: none;
+  }
+
+  .login-aside__headline {
+    margin-top: var(--sp-4);
+    font-size: 22px;
+  }
+
+  .login-form {
+    padding: var(--sp-5);
+  }
+
+  .login-shortcuts__list {
+    grid-template-columns: 1fr;
+  }
+}
